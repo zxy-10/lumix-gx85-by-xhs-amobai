@@ -1,10 +1,94 @@
 # NOVA 中文定制固件 · 松下 Lumix GX85 / GX80
 
-基于开源 NOVA 固件扩展的 GX85/GX80 中文定制版。**当前最新发布：v4.73（2026-12-26，b527 线）**；基准发布：**b527（2026-12-19 最终版）**。
+本仓库是开源项目 **[NOVA](https://github.com/frxncyyy/nova)**（**最原版英文版**，最新发布 **v1.0.0 / 2026-12-02**，下文称「上游原版」）的**中文定制分支**。它不是原版本身，也不只是翻译汉化：在上游 SD 卡载荷基础上重建了中文/英文界面、精简了 S9 菜单与相机菜单主题、替换了内置 LUT 库与卡根 LUT 槽位，并新增真实胶片颗粒/光晕、Thumb-2 加速、53 槽表缓存与整页预热、15 轴屏显校色、双套四挡降噪/锐度等自研功能。**当前最新发布：v4.73（2026-12-26，b527 线）**；基准发布：**b527（2026-12-19 最终版）**。
+
+> 对比基准固定为上游 `frxncyyy/nova` 的 **`NOVA 1.0.0`** 英文原版 SD 卡包 `NOVA-1.0.0.zip`（1,267,168 B，SHA-256 `844a89cff973cfb0728ef96784239b20aaf9ec9bffdf9740c5217d0f8461cc8c`，构建日期 2026-12-02T14:54:23Z，loader API level 1）。本版与上游**共享 loader API level 1 与机身固件 1.2 / 1.3 支持**，但卡内文件集合和内存布局不同，**不可混拷**。
 
 本仓库为**完整开源仓库**：可直接写卡的成品（`卡内文件/` 与 `v4.73-发布包/卡内文件/`）、最新 v4.73 完整源码（`源码/NOVA-b527-v4.73/`，232 项）、b527 活跃源码（`源码/NOVA_CN-main/`）、逆向/构建/回归/打包工具（`逆向工具/` 与源码内 `tools/`、`gen/`、`host/`）、逐版本研究报告与界面预览（`v4.73-发布包/研究报告/`、`预览/`）、验收报告与机内遥测（`验收报告/`），以及全套中文/英文说明与 SHA-1 / SHA-256 校验清单。
 
-> 仅包含 NOVA SD 卡载荷本体、中文包与全部自研源码/工具；不含首次写机安装器（Installer）、解密后的 Panasonic 原厂固件镜像、`out/` 编译产物与编译缓存。纯原厂机身请先按 `安装说明.txt` 第三节完成首次加载器写入，之后更新只需替换卡根文件。
+> 仅包含 NOVA SD 卡载荷本体、中文包与全部自研源码/工具；**不含**上游首次写机安装器（NOVA Installer / Remove NOVA）、1080p USB Webcam 应用、解密后的 Panasonic 原厂固件镜像、`out/` 编译产物与编译缓存。纯原厂机身请先按上游 Installer 或 `安装说明.txt` 第三节完成首次加载器写入，之后更新只需替换卡根文件。
+
+---
+
+## 与最原版英文 NOVA 的对比（上游 v1.0.0 ↔ 本定制版 v4.73）
+
+### 1. 定位、发行与适配范围
+
+| 维度 | 上游最原版英文 NOVA v1.0.0 | 本中文定制版 v4.73 |
+| --- | --- | --- |
+| 仓库与性质 | [`frxncyyy/nova`](https://github.com/frxncyyy/nova)，面向 GX80/GX85/GX7 Mark II 的英文原版社区固件，作者标注 **pre-release** | 本仓库，基于上游载荷的中文定制与扩展分支，独立版本线（b527 → v4.73） |
+| 版本时间 | 2026-12-02（v1.0.0，唯一正式 release） | b527 基准 2026-12-19 → v4.61…v4.73，最新 v4.73 于 2026-12-26 |
+| 适配机身 / 固件 | DMC-GX80 / GX85 / GX7 Mark II；原厂固件 **1.2 / 1.3**；loader API level **1** | Lumix GX80 / GX85；原厂固件 **1.2 / 1.3**；loader API level **1**（一致） |
+| 实机验证状态 | 作者在自己的 GX80（region EG）固件 1.2/1.3 上完整实机测试，含安装器、Remove NOVA、全部功能与 USB Webcam；**macOS 包未在 Mac 测试** | b527 基准有 ARM 重建逐字节一致与机内遥测；v4.70/4.72/4.73 以 Unicorn 与 PC 模拟器逐字节对照为主，**真机切换耗时尚未系统量测**；屏显校色硬件写入未逐项实机标定 |
+| 发行内容 | `NOVA-1.0.0.zip`（1,267,168 B，9 个卡内文件）+ 跨平台 Installer（Win/macOS/Linux）+ 独立 `NOVA Webcam` 应用（GPL-2.0）+ `NOVA-MANIFEST.json` | `NOVA-b527-v4.73-发布包-20261226.zip`（8,100,072 B，49 项，卡内 23 个文件）+ 解压目录 `v4.73-发布包/` + 全部自研源码、构建与逆向工具、研究报告、预览、SHA-1/SHA-256 清单；**不含 Installer、Remove NOVA 与 Webcam 应用** |
+| 许可 | NOVA 与 Installer：MIT + Commons Clause（禁止销售）；Webcam：GPL-2.0 | 继承 MIT + Commons Clause；自研源码、工具、中文语言包与文档一并在本仓库开源；第三方字体/胶片源/LUT 保留各自许可 |
+| 首次写机 / 更新 | 首次用 Installer 写入加载器一次；更新只拖卡根文件，不动 `NOVA.CFG` 与 `LUTS/` | 同样需上游 Installer 首次写机；更新只替换本版卡根文件，但**必须整组更新固件与 `NOVAZH2.BIN`**，保留自己的 `NOVA.CFG` |
+
+### 2. 卡内文件逐项对照（原版 9 项 ↔ 本版 23 项）
+
+| 文件 | 上游 v1.0.0 | 本版 v4.73 | 差异说明 |
+| --- | --- | --- | --- |
+| `GX80LDR.BIN` | 2,008 B<br>`2cf357fb61fa6ab07c4cf0373508d10b85710990` | 2,040 B<br>`ab58e8ee9c643c13bd284f06e273be6b0d7db390` | 调度器重写；按机身固件版本选择 `NOVA12.BIN` / `NOVA13.BIN`，与 v4.70 相同（替换旧 2,048 B 版） |
+| `NOVA12.BIN` | 636,900 B<br>`902c93ea97cb5dbeb05908c30293d75489448f13` | 581,664 B<br>`cdb1a3c97e4eeb24bf5b2609b44390679db20a22` | 本版小 55,236 B：中文引擎与自研模块替换 S9 菜单/主题资源；主 RAM 空闲 36,668 B，`_end 0x9018c4` |
+| `NOVA13.BIN` | 637,020 B<br>`ec603cfefbc671c82d12c77f980a19ff2ae76a62` | 581,992 B<br>`b4076d03859455a963289d8e59cb475078dff8b3` | 本版小 55,028 B；主 RAM 空闲 36,348 B，`_end 0x901a04` |
+| `NOVALANG.BIN` | 183,584 B<br>`89ecd4ef53b4ef86cbcb62eba83fe1fb51203ee0` | **无（已移除）** | 原版多语言包（英/意/德/法/西完整 + 芬/波/俄/葡/荷部分）；本版移除，只保留中文/英文 |
+| `NOVAZH.BIN` / `NOVAZH2.BIN` | 无 | b527 基准含 `NOVAZH.BIN` 721,390 B；v4.73 仅 `NOVAZH2.BIN` 270,930 B<br>`786f6f81a22f97f61a3ac713935516e33ff3757b` | 本版新增中文引擎按需字库（748 条 / 581 字符 / 6 字号），缺字安全回退英文；`NOVAZH2.BIN` 必须与固件同步更新 |
+| `THEME2UI.BIN` / `THEMEDCW.BIN` | 42,356 B / 74,172 B<br>`f331c13c…` / `ddae15e4…` | **无（b157 / b168 起移除）** | 原版 S9 风格菜单与相机原生菜单主题资源；本版源码仍留 `theme2.c` / `s9menu.h` 但不参与精简构建，改 11 套内置菜单主题 |
+| `NOVALUTS.BIN` | 721,120 B<br>`499fd5c27665e68ca0d9149702010213946de237` | 157,060 B<br>`0d4f9af9e11edf5f724d6f3136a20c03cc4c48b2` | 内置胶片/LUT 库大幅精简（约为原版 21.8%）；v4.69 起 29 槽 LUT 缓存迁入 `.far`，v4.72 起扩为 53 槽 |
+| `NOVALUTS.IDX` | 无 | 1,428 B `1e8f7ee046ec486f120a8c7a1b01417862039392` | 本版 LUT 索引文件 |
+| `LUT01.GX3` – `LUT06.GX3` | 无（原版用 `LUTS/*.CUB` 自定义） | 各 2,203 B（柯达 5207 / 胶片 / 古早 / 徕卡 / 电影 / 晴天） | 本版随包预置卡根 LUT 槽位 01–06 |
+| `LUT07.GX3` – `LUT11.GX3` | 无 | 各 2,203 B（富士CC / 富士NC / 冷白皮 / 理光负片 / 理光正片） | 本版新增 5 款 GX3 LUT，中文显示名经字库翻译，详见 `LUT中文名-对照表.txt` |
+| `NOVA-MANIFEST.json` | 1,353 B | 无 | 原版 JSON 清单；本版用 `SHA1SUMS.TXT`、`SHA256SUMS.txt`、发布包 SHA256 与仓库 `MANIFEST-GITHUB-SHA256.txt` |
+| `README.txt` | 1,062 B（英文） | `README.txt` + `发布说明.txt` + `安装说明.txt` + LUT 对照/说明 | 本版中文文档更完整，另有 11 篇逐版本研究报告与 8 张预览 |
+| 其他卡根文件 | 无 | `NOVA.CFG`（可选示例）、`SHUTTER.WAV`、`LUT07-11-说明.txt`、`SHA1SUMS.TXT`、`SHA256SUMS.txt` | 本版可选素材与校验清单；`NOVA.CFG` 保留用户自有配置时可跳过 |
+
+### 3. 功能对比矩阵
+
+**语言、菜单与界面**
+
+| 功能 | 上游最原版英文 NOVA v1.0.0 | 本中文定制版 v4.73 |
+| --- | --- | --- |
+| 语言 | 英文内置；意/德/法/西完整，芬/波/俄/葡/荷部分（`NOVALANG.BIN`） | **仅中文/英文**；移除 `NOVALANG.BIN`；中文由 `cn/src/cn.c` + `NOVAZH2.BIN` 实现，缺字库时回退英文；胶片架名称保持英文，Live LUT 列表显示中文名 |
+| S9 风格全设置菜单 | 有：145 项相机设置统一入口 + My Menu | **无**：b167 起 `s9menu.c` 不编译，仅保留空 stub |
+| 相机原生菜单主题 | 有：Camera menu theme（`THEME2UI.BIN` / `THEMEDCW.BIN`） | **无**：b157 起移除，`theme2` 不参与构建 |
+| 主题与图标 | 原版主题系统 | **11 套菜单主题**（Cloud/Mint/Sky/Peach/Lavender/Teal/Black/Rose/Sand/Ocean/Plum）、54 个 2-bit 四级灰度 28×28 图标、圆形图标底座、不透明卡片与主题四色块预览；**移除壁纸功能**与"内存卡使用率" |
+| 其他菜单能力 | 启动指示、快门数、设置自动保存、Peek | 全部继承；System 页保留 `Card free`、温度、电池、快门数、固件 |
+
+**胶片、LUT 与成像**
+
+| 功能 | 上游最原版英文 NOVA v1.0.0 | 本中文定制版 v4.73 |
+| --- | --- | --- |
+| 胶片模拟 | 82 款胶片 + 14 种 Lumix looks、Film WB、Tone tuner、Colour mixer、硬件 3D LUT | 继承引擎，内置库精简为 157,060 B `NOVALUTS.BIN`；胶片架名称不翻译 |
+| 实时 LUT（Live LUT） | 300+ 内置 LUT + 自定义 `LUTS/*.CUB`，支持 V-Log L base | 继承 3D LUT / Live LUT；新增卡根 `LUT01–11.GX3`；从 Live LUT 显示列表移除 Fuji FP-100C、Polaroid、X-T3 系列；新增 `lut_strength` 记忆与自适应切换间隔 |
+| 胶片颗粒 | 五挡：`Film default / Off / Low / Standard / High`，可选 fine grain 或相机 Rough grain | **删除 Film default，改显式四挡** `Off / Low/Fine / Standard/Mid / High/Coarse`（`grain=0..3` + `grain_ver=1` 迁移）；新增真实胶片颗粒、彩色染料颗粒、**日期水印**与**软阈值三尺度光晕**（与颗粒解耦，仅 JPEG） |
+| 颗粒渲染性能 | 原版 C/标量路径 | **v4.70 新增 `src/g9grain_arm_asm.h` Thumb-2 手写汇编热点 + 彩色/亮度融合**：Unicorn 估计指令数较 v4.69 降约 18.1%，18/18 + 24/24 逐字节输出不变（真机耗时未测） |
+| 降噪与锐度 | 相机原生 + 视频 Texture（实验性） | **双套四挡**：静照 `nr_mode` + `still_sharp`，视频 `video_nr` + `texture`，由 `video_guard` 隔离；`img_ver=1` 自动迁移旧配置 |
+| 屏显校色 | 无 | **新增 15 轴 LCD 校色**（明度/对比度/饱和度/色温/色调/中间调 + RGB Gain/Offset/Saturation，-50..+50），24 色色卡 + 16 级灰阶预览，存 `lcdc0..lcdc14`；近似实现，硬件写入未实机逐项标定 |
+
+**曝光、视频与连接**
+
+| 功能 | 上游最原版英文 NOVA v1.0.0 | 本中文定制版 v4.73 |
+| --- | --- | --- |
+| M 档曝光补偿 | 支持（作为可选功能） | 继承并**改为默认开启**（`cfg.ecm=1`，旧配置自动迁移，开机应用一次，只回收 NOVA 自己置的能力位，不改写机身菜单） |
+| 视频模式 | Open gate 4:3 24p、真 4K 24p、隐藏 FHD 高码率、无 29:59 限制、Synchro Scan、Frame guides | 保留隐藏画质 / Open gate / 4K 24p / Synchro Scan 等核心视频能力；新增高码率回放头解析修复（同时接受 `1e 00 00 00` 与 `1e 00 03 00 <rate>`） |
+| USB Webcam | 1080p 30 fps + 跨平台 `NOVA Webcam` 应用（GPL-2.0） | **不提供**（本仓库仅 SD 卡载荷与中文定制源码，不含 Webcam 程序） |
+| 首次安装器 | Windows / macOS / Linux `NOVA Installer` + `Remove NOVA` | **不提供**，沿用上游 Installer 完成一次加载器写入 |
+
+**交互、缓存与稳定性**
+
+| 功能 | 上游最原版英文 NOVA v1.0.0 | 本中文定制版 v4.73 |
+| --- | --- | --- |
+| 触控与重绘 | 大磁贴触控菜单、拖动滚动、Peek | 新增触控防误触修复、`FL_LOCAL` 延迟合并应用（140 ms / 长按 300 ms 周期提交）、行级与提示条局部重绘、菜单脏带刷新 + 全像素哈希、惯性/回弹手感调整 |
+| Peek 预览切换缓存 | 基础 Peek | v4.69 29 槽缓存迁入 `.far` 释放约 39 KB 主 RAM → v4.72 扩至 **53 槽** + ±2 邻项预取 + 预览内不写 `NOVA.NEW` → **v4.73 完整页空闲预热整组表**（模拟器 LUT 13 项 / 胶片 26 项进入 Peek 0 次 SD 未命中，真机耗时未测） |
+| 开机生效修复 | — | v4.68 修复水平仪尺寸（`level_size`）与峰值对焦增强（`peak_sens`/`peak_noiso`/`peak_col`）开机不生效；水平仪支持原厂/紧凑/迷你与去除黑底，峰值支持 5 档灵敏度与 6 种配色 |
+| 渲染进度 | — | 渲染 worker 在每 10% 档直接泵进度，10 格 × 60 px 修复 |
+| 快门声 / 关机画面 | 见上游文档 | 保留并扩展自定义快门声（`SHUTTER.WAV`、`SHUTTER1..5.WAV`，4 档响度、当场试听）与 `SPLASH.BIN` 关机画面（≤ 38,912 B） |
+
+### 4. 兼容性与切换结论
+
+- **相同**：都是仅运行在 SD 卡上的非侵入式载荷，只改 RAM，不动机身内部存储；都面向 GX80/GX85 原厂固件 **1.2 / 1.3**，loader API level 1，拔卡或删除卡根 `GX80LDR.BIN` 即回原厂界面；首次写机都需要上游 Installer。
+- **不同**：上游的 `NOVALANG.BIN`、`THEME2UI.BIN`、`THEMEDCW.BIN`、`NOVA-MANIFEST.json` 在本版不存在；本版的 `NOVAZH2.BIN`、`NOVALUTS.IDX`、`LUT01..11.GX3` 在上游不存在；`GX80LDR.BIN`、`NOVA12.BIN`、`NOVA13.BIN`、`NOVALUTS.BIN` 同名但大小、哈希与内存布局完全不同。
+- **严禁混拷**：不要把上游 `NOVA-1.0.0.zip` 的文件与本版文件混合放在同一张卡上。从原版切到本版或反向切换，先清空卡根原有的 NOVA 相关文件，再整组复制目标版本，按需保留自己的 `NOVA.CFG`（注意四挡 NR/锐度、颗粒与 `img_ver`/`grain_ver` 迁移表）与 `LUTS/` 目录；原版与上游 Installer 请从 [`frxncyyy/nova` releases](https://github.com/frxncyyy/nova/releases) 获取。
 
 ---
 
@@ -198,4 +282,4 @@
 - **源码全部开源**：`源码/NOVA-b527-v4.73/`（最新 v4.73，含 Thumb-2 汇编热点与预览预热）、`源码/NOVA_CN-main/`（b527 基准）。
 - **工具全部开源**：`逆向工具/`（地址迁移、构建、回归测试、打包）与源码包内 `tools/`、`gen/`、`host/`、`test/`、`emu.py`、`build.sh`、`cn/build-*.sh`。
 - **文档与校验全部公开**：逐版本研究报告、界面预览、验收报告、SHA-1 / SHA-256 清单。
-- 基于 NOVA（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）。完整许可见 `源码/NOVA_CN-main/LICENSE` 与 `源码/NOVA-b527-v4.73/` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。
+- 本仓库是最原版英文 [NOVA](https://github.com/frxncyyy/nova)（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）的中文定制分支；上游 Installer、NOVA Webcam 程序与解密后的 Panasonic 原厂固件不在此仓库，请从上游发布页获取。完整许可见 `源码/NOVA_CN-main/LICENSE` 与 `源码/NOVA-b527-v4.73/` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。

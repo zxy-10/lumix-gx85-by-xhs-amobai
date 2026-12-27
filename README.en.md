@@ -1,10 +1,94 @@
 # NOVA Chinese Custom Firmware · Panasonic Lumix GX85 / GX80
 
-A Chinese-localized custom build based on the open-source NOVA firmware. **Latest release: v4.73 (2026-12-26, b527 line)**; baseline release: **b527 (2026-12-19 final)**.
+This repository is the **Chinese custom fork** of the open-source project **[NOVA](https://github.com/frxncyyy/nova)** (**the original English release**, latest **v1.0.0 / 2026-12-02**, referred to below as "upstream original"). It is neither the upstream firmware itself nor a plain translation: on top of the upstream SD-card payload it rebuilds the Chinese/English UI, drops the S9 menu and camera-menu theming, replaces the built-in LUT library and card-root LUT slots, and adds self-developed features such as authentic film grain/halation, Thumb-2 acceleration, a 53-slot table cache with whole-page warm-up, 15-axis LCD calibration, and separate four-level NR/sharpness for stills and video. **Latest release: v4.73 (2026-12-26, b527 line)**; baseline release: **b527 (2026-12-19 final)**.
+
+> All comparisons below refer to upstream `frxncyyy/nova` **`NOVA 1.0.0`** SD-card package `NOVA-1.0.0.zip` (1,267,168 B, SHA-256 `844a89cff973cfb0728ef96784239b20aaf9ec9bffdf9740c5217d0f8461cc8c`, build date 2026-12-02T14:54:23Z, loader API level 1). This fork shares **loader API level 1 and camera firmware 1.2 / 1.3 support** with upstream, but the card file sets and memory layouts differ — **do not mix files between them**.
 
 This is a **fully open-source repository**: ready-to-copy card files (`卡内文件/` and `v4.73-发布包/卡内文件/`), complete v4.73 source (`源码/NOVA-b527-v4.73/`, 232 entries), baseline b527 source (`源码/NOVA_CN-main/`), reverse-engineering / build / regression / packaging tools (`逆向工具/` plus `tools/`, `gen/`, `host/` in the source trees), per-version research reports and UI previews (`v4.73-发布包/研究报告/`, `预览/`), acceptance reports and on-camera telemetry (`验收报告/`), plus full Chinese/English documentation and SHA-1 / SHA-256 manifests.
 
-> Only the NOVA SD-card payload, Chinese language pack and all self-developed source/tools are included. The first-time installer and decrypted Panasonic firmware images are NOT included. A stock camera must first be patched once with the original NOVA installer; afterwards updates are card-root file replacement.
+> Only the NOVA SD-card payload, Chinese language pack and all self-developed source/tools are included. The upstream first-time Installer / Remove NOVA, the 1080p USB Webcam app, and decrypted Panasonic firmware images are NOT included. A stock camera must first be patched once with the upstream NOVA installer; afterwards updates are card-root file replacement.
+
+---
+
+## Comparison with the original English NOVA (upstream v1.0.0 ↔ this fork v4.73)
+
+### 1. Scope, distribution and compatibility target
+
+| Dimension | Upstream original English NOVA v1.0.0 | This Chinese fork v4.73 |
+| --- | --- | --- |
+| Repository & role | [`frxncyyy/nova`](https://github.com/frxncyyy/nova), original English community firmware for GX80/GX85/GX7 Mark II, labelled **pre-release** | This repository, Chinese-localized and extended fork on an independent version line (b527 → v4.73) |
+| Release date | 2026-12-02 (v1.0.0, only formal release) | b527 baseline 2026-12-19 → v4.61…v4.73; latest v4.73 on 2026-12-26 |
+| Camera / firmware | DMC-GX80 / GX85 / GX7 Mark II; Panasonic firmware **1.2 / 1.3**; loader API level **1** | Lumix GX80 / GX85; Panasonic firmware **1.2 / 1.3**; loader API level **1** (identical) |
+| Verification status | Author fully tested firmware 1.2 and 1.3 on their own GX80 (region EG), including installers, Remove NOVA, all features and USB Webcam; **macOS builds untested on a Mac** | b527 baseline rebuilt for ARM byte-identically with on-camera telemetry; v4.70/4.72/4.73 verified mainly with Unicorn and PC emulator byte-for-byte comparisons; **real-camera switching latency not systematically measured yet**; LCD calibration hardware writes not calibrated item by item on a real unit |
+| Distribution | `NOVA-1.0.0.zip` (1,267,168 B, 9 card files) + cross-platform Installer (Win/macOS/Linux) + standalone `NOVA Webcam` app (GPL-2.0) + `NOVA-MANIFEST.json` | `NOVA-b527-v4.73-发布包-20261226.zip` (8,100,072 B, 49 entries, 23 card files) + extracted `v4.73-发布包/` + all self-developed source, build and reverse-engineering tools, research reports, previews, SHA-1/SHA-256 manifests; **no Installer, Remove NOVA or Webcam app** |
+| License | NOVA & Installer: MIT + Commons Clause (no selling); Webcam: GPL-2.0 | Inherits MIT + Commons Clause; all self-developed source, tools, language pack and documentation open here; third-party fonts/film sources/LUTs keep their own licences |
+| First-time patch / updates | One-time Installer; updates replace card-root files while keeping `NOVA.CFG` and `LUTS/` | Same one-time upstream Installer; updates replace this fork's card-root files, **firmware and `NOVAZH2.BIN` must be updated together**, keep your own `NOVA.CFG` |
+
+### 2. Card-root file comparison (upstream 9 files ↔ this fork 23 files)
+
+| File | Upstream v1.0.0 | This fork v4.73 | Difference |
+| --- | --- | --- | --- |
+| `GX80LDR.BIN` | 2,008 B<br>`2cf357fb61fa6ab07c4cf0373508d10b85710990` | 2,040 B<br>`ab58e8ee9c643c13bd284f06e273be6b0d7db390` | Rewritten launcher; picks v1.2 / v1.3 payload by camera firmware (same as v4.70; replaces the old 2,048 B loader) |
+| `NOVA12.BIN` | 636,900 B<br>`902c93ea97cb5dbeb05908c30293d75489448f13` | 581,664 B<br>`cdb1a3c97e4eeb24bf5b2609b44390679db20a22` | 55,236 B smaller: Chinese engine + custom modules instead of S9 menu/theme assets; 36,668 B free main RAM, `_end 0x9018c4` |
+| `NOVA13.BIN` | 637,020 B<br>`ec603cfefbc671c82d12c77f980a19ff2ae76a62` | 581,992 B<br>`b4076d03859455a963289d8e59cb475078dff8b3` | 55,028 B smaller; 36,348 B free main RAM, `_end 0x901a04` |
+| `NOVALANG.BIN` | 183,584 B<br>`89ecd4ef53b4ef86cbcb62eba83fe1fb51203ee0` | **absent (removed)** | Upstream multi-language pack (IT/DE/FR/ES complete; FI/PL/RU/PT/NL partial); this fork ships Chinese/English only |
+| `NOVAZH.BIN` / `NOVAZH2.BIN` | absent | b527 baseline had `NOVAZH.BIN` 721,390 B; v4.73 ships only `NOVAZH2.BIN` 270,930 B<br>`786f6f81a22f97f61a3ac713935516e33ff3757b` | Added on-demand Chinese glyph engine (748 strings / 581 chars / 6 font sizes), safe English fallback; `NOVAZH2.BIN` must be updated with the firmware |
+| `THEME2UI.BIN` / `THEMEDCW.BIN` | 42,356 B / 74,172 B<br>`f331c13c…` / `ddae15e4…` | **absent (removed in b157 / b168)** | Upstream S9-style menu and camera-menu theme assets; `theme2.c` / `s9menu.h` remain in source but are excluded from the slim build, replaced by 11 built-in menu themes |
+| `NOVALUTS.BIN` | 721,120 B<br>`499fd5c27665e68ca0d9149702010213946de237` | 157,060 B<br>`0d4f9af9e11edf5f724d6f3136a20c03cc4c48b2` | Built-in film/LUT library slimmed to ~21.8% of upstream size; since v4.69 29 LUT cache slots live in `.far`, expanded to 53 slots in v4.72 |
+| `NOVALUTS.IDX` | absent | 1,428 B `1e8f7ee046ec486f120a8c7a1b01417862039392` | LUT index added by this fork |
+| `LUT01.GX3` – `LUT06.GX3` | absent (upstream uses `LUTS/*.CUB`) | 2,203 B each (Kodak 5207 / Film / GuZao / Leica / Movie / QingTian) | Stock card-root LUT slots pre-shipped by this fork |
+| `LUT07.GX3` – `LUT11.GX3` | absent | 2,203 B each (FujiCC / FujiNC / CoolWhite / RicohNeg / RicohPos) | 5 added GX3 LUTs with Chinese labels translated via the glyph pack; see `LUT中文名-对照表.txt` |
+| `NOVA-MANIFEST.json` | 1,353 B | absent | Upstream JSON manifest; this fork uses `SHA1SUMS.TXT`, `SHA256SUMS.txt`, package SHA256 lists and repository-wide `MANIFEST-GITHUB-SHA256.txt` |
+| `README.txt` | 1,062 B (English) | `README.txt`, `发布说明.txt`, `安装说明.txt`, LUT name maps | Much fuller Chinese docs plus 11 per-version research reports and 8 previews |
+| Other card-root files | absent | `NOVA.CFG` (optional sample), `SHUTTER.WAV`, `LUT07-11-说明.txt`, `SHA1SUMS.TXT`, `SHA256SUMS.txt` | Optional assets and checksum manifests; skip `NOVA.CFG` to keep your own settings |
+
+### 3. Feature comparison matrix
+
+**Languages, menus and UI**
+
+| Feature | Upstream original English NOVA v1.0.0 | This Chinese fork v4.73 |
+| --- | --- | --- |
+| Languages | English built in; IT/DE/FR/ES complete, FI/PL/RU/PT/NL partial (`NOVALANG.BIN`) | **Chinese/English only**; `NOVALANG.BIN` removed; Chinese implemented by `cn/src/cn.c` + `NOVAZH2.BIN` with English fallback; film-shelf names stay English while Live LUT names display in Chinese |
+| Lumix S9-style full settings menu | Yes: unified menu for all 145 camera settings + My Menu | **No**: `s9menu.c` not compiled since b167, no-op stubs remain |
+| Camera menu theme | Yes: Camera menu theme (`THEME2UI.BIN` / `THEMEDCW.BIN`) | **No**: removed since b157; `theme2` excluded from the build |
+| Themes & icons | Upstream theme system | **11 menu themes** (Cloud/Mint/Sky/Peach/Lavender/Teal/Black/Rose/Sand/Ocean/Plum), 54 2-bit 4-level 28×28 grey icons, round icon badges, opaque cards and 4-swatch theme preview; **wallpaper feature removed** along with "Card usage" |
+| Other menu features | Start-up indicator, shutter count, auto-saved settings, Peek | All retained; System page keeps `Card free`, temperature, battery, shutter count, firmware |
+
+**Film, LUTs and imaging**
+
+| Feature | Upstream original English NOVA v1.0.0 | This Chinese fork v4.73 |
+| --- | --- | --- |
+| Film simulations | 82 film stocks + 14 Lumix looks, Film WB, Tone tuner, Colour mixer, hardware 3D LUT | Same engines, slimmed built-in library (157,060 B `NOVALUTS.BIN`); film-shelf names untranslated |
+| Real-Time LUTs (Live LUT) | 300+ built-in LUTs + custom `LUTS/*.CUB`, V-Log L base | 3D LUT / Live LUT retained; adds card-root `LUT01–11.GX3`; removes Fuji FP-100C, Polaroid and X-T3 series from the Live LUT display list; adds `lut_strength` memory and adaptive switch gap |
+| Film grain | 5 levels: `Film default / Off / Low / Standard / High`, fine grain or camera Rough grain | **"Film default" removed; explicit 4 levels** `Off / Low/Fine / Standard/Mid / High/Coarse` (`grain=0..3` + `grain_ver=1` migration); adds authentic film grain, colour dye grain, **date stamp** and **soft-threshold three-scale halation** (decoupled from grain, JPEG only) |
+| Grain performance | Upstream C / scalar path | **v4.70 adds `src/g9grain_arm_asm.h` hand-written Thumb-2 hot loops + fused chroma/luma pass**: ~18.1% fewer estimated instructions than v4.69 with byte-identical output (18/18 + 24/24); real-camera timing not measured |
+| NR & sharpness | Camera native + experimental video Texture | **Separate four-level sets**: stills `nr_mode` + `still_sharp`, video `video_nr` + `texture`, isolated by `video_guard`; legacy configs migrate via `img_ver=1` |
+| Screen calibration | None | **15-axis LCD calibration** (brightness/contrast/saturation/temp/tint/midtones + per-channel R/G/B gain/offset/saturation, -50..+50), 24-patch sRGB chart + 16-step grey preview, stored in `lcdc0..lcdc14`; approximate implementation, hardware writes not calibrated on a real unit |
+
+**Exposure, video and connectivity**
+
+| Feature | Upstream original English NOVA v1.0.0 | This Chinese fork v4.73 |
+| --- | --- | --- |
+| Exposure compensation in M | Supported as an option | Retained and **ON by default** (`cfg.ecm=1`, legacy config migration, applied once at boot; only clears the capability bit NOVA set, never rewrites the camera menu) |
+| Video modes | Open gate 4:3 24p, true 4K 24p, hidden FHD high bitrates, no 29:59 limit, Synchro Scan, Frame guides | Core hidden-quality / Open gate / 4K 24p / Synchro Scan retained; adds high-bitrate playback header fix (accepts both `1e 00 00 00` and `1e 00 03 00 <rate>`) |
+| USB Webcam | 1080p 30 fps + cross-platform `NOVA Webcam` app (GPL-2.0) | **Not provided** (SD-card payload and Chinese fork source only) |
+| First-time installer | Windows / macOS / Linux `NOVA Installer` + `Remove NOVA` | **Not provided**; use upstream Installer once to patch the loader |
+
+**Interaction, caching and stability**
+
+| Feature | Upstream original English NOVA v1.0.0 | This Chinese fork v4.73 |
+| --- | --- | --- |
+| Touch & redraw | Large-tile touch menu, drag scrolling, Peek | Adds touch mis-tap fix, `FL_LOCAL` coalesced deferred apply (140 ms / 300 ms periodic commit), row-level and toast-only partial repaint, menu dirty-band refresh + full-pixel hash, inertial/spring feel tuning |
+| Peek cache | Basic Peek | v4.69 moves 29-slot cache into `.far` freeing ~39 KB main RAM → v4.72 expands to **53 slots** + ±2 neighbour prefetch + no `NOVA.NEW` writes during Peek → **v4.73 idle whole-page warm-up** (emulator: 13 LUT / 26 film tables warmed, 0 SD misses entering Peek; real-camera latency unmeasured) |
+| Boot-apply fixes | — | v4.68 fixes `level_size` and focus peaking boost (`peak_sens`/`peak_noiso`/`peak_col`) not applying at boot; level gauge gains Stock/Compact/Mini sizes and optional black-background removal; peaking gains 5 sensitivity levels and 6 stroke colours |
+| Progress display | — | Render worker pumps progress at every 10% step; 10 blocks × 60 px fix |
+| Shutter sound / splash | See upstream docs | Retains/extends custom shutter sound (`SHUTTER.WAV`, `SHUTTER1..5.WAV`, 4 loudness levels, menu audition) and `SPLASH.BIN` shutdown splash (≤ 38,912 B) |
+
+### 4. Compatibility verdict
+
+- **Shared**: both are non-invasive SD-card payloads that only modify RAM and never write into camera memory; both target GX80/GX85 Panasonic firmware **1.2 / 1.3**, loader API level 1; removing the card or deleting card-root `GX80LDR.BIN` boots stock; both require the upstream Installer for the one-time loader patch.
+- **Different**: upstream's `NOVALANG.BIN`, `THEME2UI.BIN`, `THEMEDCW.BIN` and `NOVA-MANIFEST.json` do not exist here; this fork's `NOVAZH2.BIN`, `NOVALUTS.IDX` and `LUT01..11.GX3` do not exist upstream; `GX80LDR.BIN`, `NOVA12.BIN`, `NOVA13.BIN` and `NOVALUTS.BIN` share names but differ completely in size, hashes and memory layout.
+- **Never mix files**: do not combine files from upstream `NOVA-1.0.0.zip` and this fork on the same card. When switching in either direction, clear the old NOVA files from the card root and copy the complete target set, keeping your own `NOVA.CFG` (mind the four-level NR/sharpness, grain and `img_ver`/`grain_ver` migration) and `LUTS/` folder. Get upstream packages and the Installer from [`frxncyyy/nova` releases](https://github.com/frxncyyy/nova/releases).
 
 ---
 
@@ -170,4 +254,4 @@ For the b527 baseline: copy all 12 files from root `卡内文件/` to the FAT32 
 
 ## Open-source scope & license
 
-All source (`源码/NOVA-b527-v4.73/`, `源码/NOVA_CN-main/`), all tools (`逆向工具/`, plus `tools/`, `gen/`, `host/`, `test/`, `emu.py`, `build.sh`, `cn/build-*.sh`), all research reports, previews, acceptance reports and checksum manifests are open. Based on NOVA (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause). See `源码/NOVA_CN-main/LICENSE` and third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.
+All source (`源码/NOVA-b527-v4.73/`, `源码/NOVA_CN-main/`), all tools (`逆向工具/`, plus `tools/`, `gen/`, `host/`, `test/`, `emu.py`, `build.sh`, `cn/build-*.sh`), all research reports, previews, acceptance reports and checksum manifests are open. This repository is a Chinese custom fork of the original English [NOVA](https://github.com/frxncyyy/nova) (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause); the upstream Installer, NOVA Webcam app and decrypted Panasonic firmware are not included here and must be obtained from the upstream releases. See `源码/NOVA_CN-main/LICENSE` and third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.
