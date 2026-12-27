@@ -302,6 +302,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
+| `机身固件安装程序/` | **汉化版机身固件安装器（NOVA Installer 1.1.1，Windows x64）**：`NOVA-Installer-1.1.1-windows-x64.zip`、配套 `NOVA-1.1.1.zip`、上游校验和、`源码/`（Python 引擎含 `i18n_zh.py`、Avalonia GUI、打包脚本、文档）与 `README-中文整合说明.md`；首次刷机专用，详见下文 |
 | `v4.73-发布包/` | 最新 v4.73 完整发布包解压内容（`README.txt`、`发布说明.txt`、`安装说明.txt`、`卡内文件/`、`校验/`、`研究报告/`、`预览/`、`源码/`） |
 | `v4.73-发布包/卡内文件/` | v4.73 可直接复制到 SD 卡根目录的 23 个成品 + `SHA1SUMS.TXT` + `SHA256SUMS.txt` |
 | `v4.73-发布包/研究报告/` | v4.61 → v4.73 共 11 篇逐版本研究报告（v4.67 已撤销、v4.71 试验加速表已回退，均不在包内） |
@@ -331,6 +332,8 @@
 
 **升级到最新 v4.73**：见上文「v4.73 安装、验证与注意事项」，或直接按 `v4.73-发布包/安装说明.txt` 与 `v4.73-发布包/README.txt` 执行。
 
+**首次安装（纯原厂机身，汉化版机身安装器）**：本仓库已整合取自 [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 的**中文版 NOVA Installer**（`机身固件安装程序/`），含 Windows x64 GUI/文本引擎、完整安装器源码与中文本地化表。它经 USB 服务连接一次性改写机身固件（接受 NOVA 公钥签名 + 开机执行卡根 `GX80LDR.BIN`），支持 GX80/GX85/GX7 Mark II 的固件 1.2 / 1.3 与任意地区，并可从首屏选 **Remove NOVA** 回退原厂。**装完安装器后，务必再用 `v4.73-发布包/卡内文件/` 的 23 个文件完整覆盖 SD 卡根目录**（安装器内嵌的是上游 1.1.1，不是本版 v4.73）。前置条件、WinUSB 驱动、刷写风险与逐步操作见 `机身固件安装程序/README-中文整合说明.md` 与 `机身固件安装程序/源码/docs/installation-first-time.md`。
+
 **b527 基准安装**：
 
 1. 把根目录 `卡内文件/` 全部 12 个文件复制到 FAT32 SD 卡根目录（与 `DCIM` 同级）覆盖同名文件；`NOVA.CFG`、`NOVALUTS.*` 保留不动。
@@ -356,7 +359,7 @@
 
 ## 开源范围与许可
 
-- **源码全部开源**：`源码/NOVA-b527-v4.73/`（最新 v4.73，含 Thumb-2 汇编热点与预览预热）、`源码/NOVA_CN-main/`（b527 基准）。
-- **工具全部开源**：`逆向工具/`（地址迁移、构建、回归测试、打包）与源码包内 `tools/`、`gen/`、`host/`、`test/`、`emu.py`、`build.sh`、`cn/build-*.sh`。
-- **文档与校验全部公开**：逐版本研究报告、界面预览、验收报告、SHA-1 / SHA-256 清单。
-- 本仓库是最原版英文 [NOVA](https://github.com/frxncyyy/nova)（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）的中文定制分支；上游 Installer、NOVA Webcam 程序与解密后的 Panasonic 原厂固件不在此仓库，请从上游发布页获取。完整许可见 `源码/NOVA_CN-main/LICENSE` 与 `源码/NOVA-b527-v4.73/` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。
+- **源码全部开源**：`源码/NOVA-b527-v4.73/`（最新 v4.73，含 Thumb-2 汇编热点与预览预热）、`源码/NOVA_CN-main/`（b527 基准）、`机身固件安装程序/源码/`（汉化版 Installer 的 Python 引擎、`i18n_zh.py` 与 Avalonia GUI）。
+- **工具全部开源**：`逆向工具/`（地址迁移、构建、回归测试、打包）、源码包内 `tools/`、`gen/`、`host/`、`test/`、`emu.py`、`build.sh`、`cn/build-*.sh`，以及 `机身固件安装程序/源码/tools-release/`。
+- **文档与校验全部公开**：逐版本研究报告、界面预览、验收报告、SHA-1 / SHA-256 清单、上游安装器 `SHA256SUMS`。
+- 本仓库是最原版英文 [NOVA](https://github.com/frxncyyy/nova)（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）的中文定制分支；汉化版机身安装器整合自 [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1（同许可，署名与第三方声明保留在其 `源码/LICENSE` 与安装包 `THIRD-PARTY-NOTICES.txt`）。NOVA Webcam 程序与解密后的 Panasonic 原厂固件仍不在此仓库，请从上游发布页 / 松下支持页获取。完整许可见 `源码/NOVA_CN-main/LICENSE`、`源码/NOVA-b527-v4.73/` 与 `机身固件安装程序/源码/LICENSE` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。

@@ -284,6 +284,7 @@ Integrity: `MANIFEST-SHA256.txt` (573 entries; 574 files including itself), `卡
 
 | Path | Description |
 | --- | --- |
+| `机身固件安装程序/` | **Chinese-localized body firmware installer (NOVA Installer 1.1.1, Windows x64)**: `NOVA-Installer-1.1.1-windows-x64.zip`, bundled `NOVA-1.1.1.zip`, upstream checksums, `源码/` (Python engine with `i18n_zh.py`, Avalonia GUI, release scripts, docs) and `README-中文整合说明.md`; one-time body preparation only |
 | `v4.73-发布包/` | Extracted v4.73 package (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/`, `校验/`, `研究报告/`, `预览/`, `源码/`) |
 | `v4.73-发布包/卡内文件/` | 23 v4.73 ready-to-copy card files + `SHA1SUMS.TXT` + `SHA256SUMS.txt` |
 | `v4.73-发布包/研究报告/` | 11 per-version research reports, v4.61 → v4.73 |
@@ -311,6 +312,8 @@ Integrity: `MANIFEST-SHA256.txt` (573 entries; 574 files including itself), `卡
 
 For v4.73 follow "v4.73 install, verification & caveats" above or `v4.73-发布包/安装说明.txt`.
 
+**First-time install on a stock camera (Chinese body installer)**: this repository now bundles the ready-made Chinese-localized NOVA Installer v1.1.1 from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) under `机身固件安装程序/` (Windows x64 GUI, Python engine, full installer source and Chinese translation table). It prepares the body over USB once (accepts NOVA-signed firmware + boots `GX80LDR.BIN` from the card), supports GX80/GX85/GX7 Mark II on firmware 1.2 / 1.3 in any region, and offers **Remove NOVA** to restore stock firmware. **After running it, overwrite the SD card root with all 23 files from `v4.73-发布包/卡内文件/`** — the installer embeds upstream 1.1.1, not this v4.73 fork. See `机身固件安装程序/README-中文整合说明.md` and `机身固件安装程序/源码/docs/installation-first-time.md` for prerequisites, WinUSB driver and risks.
+
 For the b527 baseline: copy all 12 files from root `卡内文件/` to the FAT32 SD card root (next to `DCIM`), keeping `NOVA.CFG` and `NOVALUTS.*`; eject and boot. `NOVA12.BIN` and `NOVA13.BIN` coexist; `GX80LDR.BIN` selects by camera firmware. Optional assets: `SHUTTER.WAV` / `SHUTTER1..5.WAV`, `SPLASH.BIN`, `\LUTS\NAMES.TXT` (see `源码/NOVA_CN-main/docs/USER_GUIDE_CN.txt` and `安装说明.txt`). A stock camera requires a one-time loader install with the original NOVA installer (see `安装说明.txt` section 3).
 
 ## Verification
@@ -331,4 +334,4 @@ For the b527 baseline: copy all 12 files from root `卡内文件/` to the FAT32 
 
 ## Open-source scope & license
 
-All source (`源码/NOVA-b527-v4.73/`, `源码/NOVA_CN-main/`), all tools (`逆向工具/`, plus `tools/`, `gen/`, `host/`, `test/`, `emu.py`, `build.sh`, `cn/build-*.sh`), all research reports, previews, acceptance reports and checksum manifests are open. This repository is a Chinese custom fork of the original English [NOVA](https://github.com/frxncyyy/nova) (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause); the upstream Installer, NOVA Webcam app and decrypted Panasonic firmware are not included here and must be obtained from the upstream releases. See `源码/NOVA_CN-main/LICENSE` and third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.
+All source (`源码/NOVA-b527-v4.73/`, `源码/NOVA_CN-main/`, and `机身固件安装程序/源码/` with the Chinese Installer engine, `i18n_zh.py` and Avalonia GUI), all tools (`逆向工具/`, `tools/`, `gen/`, `host/`, `test/`, `emu.py`, `build.sh`, `cn/build-*.sh`, `机身固件安装程序/源码/tools-release/`), all research reports, previews, acceptance reports and checksum manifests are open. This repository is a Chinese custom fork of the original English [NOVA](https://github.com/frxncyyy/nova) (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause); the Chinese-localized body installer is integrated from [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 (same licence; attribution and third-party notices preserved in `机身固件安装程序/源码/LICENSE` and the installer's `THIRD-PARTY-NOTICES.txt`). The NOVA Webcam app and decrypted Panasonic firmware are still not included here; obtain them from upstream / Panasonic support. See `源码/NOVA_CN-main/LICENSE`, `源码/NOVA-b527-v4.73/` and `机身固件安装程序/源码/LICENSE` plus third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.
