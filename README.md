@@ -302,7 +302,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `机身固件安装程序/` | **汉化版机身固件安装器（NOVA Installer 1.1.1，Windows x64）**：`NOVA-Installer-1.1.1-windows-x64.zip`、配套 `NOVA-1.1.1.zip`、上游校验和、`源码/`（Python 引擎含 `i18n_zh.py`、Avalonia GUI、打包脚本、文档）与 `README-中文整合说明.md`；首次刷机专用，详见下文 |
+| `机身固件安装程序/` | **汉化版机身固件安装器（NOVA Installer 1.1.1，Windows x64）**：小白入口 `一键开始.bat` + `xiaobai_helper.py` + `小白操作指南.md`、`NOVA-Installer-1.1.1-windows-x64.zip`、配套 `NOVA-1.1.1.zip`、上游校验和、`源码/`（Python 引擎含 `i18n_zh.py`、Avalonia GUI、打包脚本、文档）与 `README-中文整合说明.md`；首次刷机专用，详见下文 |
 | `v4.73-发布包/` | 最新 v4.73 完整发布包解压内容（`README.txt`、`发布说明.txt`、`安装说明.txt`、`卡内文件/`、`校验/`、`研究报告/`、`预览/`、`源码/`） |
 | `v4.73-发布包/卡内文件/` | v4.73 可直接复制到 SD 卡根目录的 23 个成品 + `SHA1SUMS.TXT` + `SHA256SUMS.txt` |
 | `v4.73-发布包/研究报告/` | v4.61 → v4.73 共 11 篇逐版本研究报告（v4.67 已撤销、v4.71 试验加速表已回退，均不在包内） |
@@ -332,7 +332,7 @@
 
 **升级到最新 v4.73**：见上文「v4.73 安装、验证与注意事项」，或直接按 `v4.73-发布包/安装说明.txt` 与 `v4.73-发布包/README.txt` 执行。
 
-**首次安装（纯原厂机身，汉化版机身安装器）**：本仓库已整合取自 [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 的**中文版 NOVA Installer**（`机身固件安装程序/`），含 Windows x64 GUI/文本引擎、完整安装器源码与中文本地化表。它经 USB 服务连接一次性改写机身固件（接受 NOVA 公钥签名 + 开机执行卡根 `GX80LDR.BIN`），支持 GX80/GX85/GX7 Mark II 的固件 1.2 / 1.3 与任意地区，并可从首屏选 **Remove NOVA** 回退原厂。**装完安装器后，务必再用 `v4.73-发布包/卡内文件/` 的 23 个文件完整覆盖 SD 卡根目录**（安装器内嵌的是上游 1.1.1，不是本版 v4.73）。前置条件、WinUSB 驱动、刷写风险与逐步操作见 `机身固件安装程序/README-中文整合说明.md` 与 `机身固件安装程序/源码/docs/installation-first-time.md`。
+**首次安装（纯原厂机身，汉化版机身安装器）**：本仓库已整合取自 [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 的**中文版 NOVA Installer**（`机身固件安装程序/`），含 Windows x64 GUI/文本引擎、完整安装器源码与中文本地化表。它经 USB 服务连接一次性改写机身固件（接受 NOVA 公钥签名 + 开机执行卡根 `GX80LDR.BIN`），支持 GX80/GX85/GX7 Mark II 的固件 1.2 / 1.3 与任意地区，并可从首屏选 **Remove NOVA** 回退原厂。**装完安装器后，务必再用 `v4.73-发布包/卡内文件/` 的 23 个文件完整覆盖 SD 卡根目录**（安装器内嵌的是上游 1.1.1，不是本版 v4.73）。**小白直接双击 `机身固件安装程序/一键开始.bat`**（自动解压、体检、启动安装器、装完一键把 v4.73 写卡并校验，全程中文，零依赖）；完整傻瓜式步骤、按键组合、WinUSB 驱动、报错对照与刷写风险见 `机身固件安装程序/小白操作指南.md`，技术细节另见 `README-中文整合说明.md` 与 `源码/docs/installation-first-time.md`。
 
 **b527 基准安装**：
 
