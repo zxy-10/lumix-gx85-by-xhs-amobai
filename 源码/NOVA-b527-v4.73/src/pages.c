@@ -212,7 +212,7 @@ static const char *const NR4[] = {"NR 0", "NR 4 (Default)", "NR 8", "NR 12"};   
 static const char *const DATE_STAMPS[] = {"Off", "7-segment", "Dot matrix"};
 static const char *const STAMP_COLS[] = {"Amber", "Orange-red", "White"};
 static const char *const DATE_FMT[] = {"Short", "Full year"};
-static const char *const SHARP4[] = {"Default", "Low", "Medium", "Max"};
+static const char *const SHARP5[] = {"Weakest (-5)", "Default (body)", "Low (+3)", "Strong (+5)", "Max (beyond menu)"};
 static const char *const LEVEL3[] = {"Low", "Standard", "High"};
 static const char *const RANGE3[] = {"Highlights", "Standard", "Midtones"};
 static const char *const DIFF3[] = {"Tight", "Standard", "Wide"};
@@ -267,7 +267,7 @@ static item it_video[] = {
  {"Hidden quality", IT_CHOICE, FL_EXP, IC_MOVIE_FILTER, &cfg.vq, VQN, N(VQN), 0,0,0,0, video_changed, 0, "Hidden encoder modes (MP4). Clips can be played in the camera; wait a few seconds after recording before playback. Set back to Camera menu before power-off", 0},
  {"Open gate", IT_CHOICE, FL_EXP, IC_ASPECT_RATIO, &cfg.open_gate, GATE, N(GATE), 0,0,0,0, video_changed, 0, "Creative Video mode and leaving 4K Photo are manual; set Rec Format MP4. NOVA clears Hidden quality / 4K 24p, sets Aspect Ratio 4:3 and Rec Quality 4K 24p, and applies once the camera is ready. Output 3328x2496 24p (crop 1.11). Not while recording.", 0},
  {"4K 24p", IT_CHOICE, FL_EXP, IC_MOVIE_FILTER, &cfg.c24, C24, N(C24), 0,0,0,0, video_changed, 0, "Set Rec Quality 4K 24p first. 24.00p crop, or 23.98/24.00p full width (Aspect Ratio 16:9). Not with Open gate / Hidden quality", 0},
- {"Enhance detail / sharpness", IT_CHOICE, FL_EXP | FL_LOCAL, IC_SCIENCE, &cfg.texture, SHARP4, N(SHARP4), 0,0,0,0, engine_changed, 0, "Sharpening: Default keeps the camera setting; Low, Medium and Max apply progressively stronger detail/sharpness gains. Recommended at low ISO.", 0},
+ {"Enhance detail / sharpness", IT_CHOICE, FL_EXP | FL_LOCAL, IC_SCIENCE, &cfg.texture, SHARP5, N(SHARP5), 0,0,0,0, engine_changed, 0, "Sharpening from weakest to strongest: Weakest forces camera -5; Default leaves the camera setting untouched; Low (+3) and Strong (+5) match the camera menu; Max exceeds the menu limit. Use Weakest or Default at high ISO.", 0},
  {"Noise reduction strength", IT_CHOICE, FL_EXP | FL_LOCAL, IC_DEBLUR, &cfg.video_nr, NR4, N(NR4), 0,0,0,0, nr_changed, 0, "Noise reduction strength: NR 0, NR 4, NR 8 or NR 12. NR 0 is below the camera menu's -5 minimum and experimental; NR 12 is the camera menu's +5 maximum.", 0},
  {"Synchro Scan", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Synchro Scan", IT_TOGGLE, FL_EXP, IC_SHUTTER_SPEED, &cfg.sscan, 0,0, 0,0,0,0, sscan_changed, 0, "Creative Video mode: shutter 1/frequency to remove banding from screens and lights; the camera keeps showing its Tv", 0},
@@ -293,7 +293,7 @@ static item it_photo[] = {
  {"L.Monochrome D in Photo Style", IT_TOGGLE, FL_EXP, IC_FILTER_B_AND_W, &cfg.lmonod, 0,0, 0,0,0,0, colour_changed, 0, "The camera's L.Monochrome gets Panasonic's L.Monochrome D curve; its name stays L.Monochrome", 0},
  {"Photo detail", IT_HEADER, 0, -1, 0,0,0,0,0,0,0,0,0,0,0},
  {"Noise reduction strength", IT_CHOICE, FL_LOCAL, IC_DEBLUR, &cfg.nr_mode, NR4, N(NR4), 0,0,0,0, nr_changed, 0, "Noise reduction strength: NR 0, NR 4, NR 8 or NR 12. NR 0 is below the camera menu's -5 minimum and experimental; NR 12 is the camera menu's +5 maximum.", 0},
- {"Enhance detail / sharpness", IT_CHOICE, FL_LOCAL, IC_SCIENCE, &cfg.still_sharp, SHARP4, N(SHARP4), 0,0,0,0, engine_changed, 0, "Sharpening: Default keeps the camera setting; Low, Medium and Max apply progressively stronger detail/sharpness gains. Recommended at low ISO.", 0},
+ {"Enhance detail / sharpness", IT_CHOICE, FL_LOCAL, IC_SCIENCE, &cfg.still_sharp, SHARP5, N(SHARP5), 0,0,0,0, engine_changed, 0, "Sharpening from weakest to strongest: Weakest forces camera -5; Default leaves the camera setting untouched; Low (+3) and Strong (+5) match the camera menu; Max exceeds the menu limit. Use Weakest or Default at high ISO.", 0},
  G9P_EXPO_ITEMS,   /* G9P: photo ISO and metering */
  G9P_FOCUS_ITEMS,  /* G9P: AF point scope */
  {"Focus peaking boost", IT_SUB, FL_EXP, IC_FILTER_CENTER_FOCUS, 0, 0,0, 0,0,0,0, 0, &pg_peaking, "Hardware VOU peaking sensitivity and custom colour (zero CPU overhead)", inf_peaking},

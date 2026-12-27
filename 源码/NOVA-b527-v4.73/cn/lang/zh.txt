@@ -2200,16 +2200,29 @@ Delete LUTxx.GX3 or \\LUTS\\*.cube from the card
 
 a:\\NOVACS01.BIN .. NOVACS10.BIN
 = 卡上的 NOVACS01–10.BIN 存档
-Video sharpening: Default keeps the camera sharpening; Medium and Max apply stronger detail/sharpness gains.
-= 视频锐度：Default 沿用相机；Medium、Max 会加强细节和锐度。
 In-camera noise reduction strength. Detail priority forces NR index 0 (below the camera's -5 menu minimum; experimental). Camera default: use the camera setting. Noise reduction priority: camera menu +5 (maximum).
 = 机身降噪强度。细节优先强制 NR index 0（低于机身菜单 -5 下限，实验性）；相机默认使用机身设置；降噪优先为机身菜单 +5（最大值）。
 
 Noise reduction strength: NR 0, NR 4, NR 8 or NR 12. NR 0 is below the camera menu's -5 minimum and experimental; NR 12 is the camera menu's +5 maximum.
 = 降噪强度选 NR 0、4、8、12。NR 0 低于机身下限，属实验档；NR 4 是默认，NR 12 最强。
 
-Sharpening: Default keeps the camera setting; Low, Medium and Max apply progressively stronger detail/sharpness gains. Recommended at low ISO.
-= 锐度：Default 沿用相机设置；Low、Medium、Max 依次增强。低 ISO 下更明显。
+Sharpening from weakest to strongest: Weakest forces camera -5; Default leaves the camera setting untouched; Low (+3) and Strong (+5) match the camera menu; Max exceeds the menu limit. Use Weakest or Default at high ISO.
+= 锐度从弱到强：最弱强制机身 -5；默认沿用相机自身设置、不覆盖；低增强约等于机身 +3；强增强等于机身 +5；最强超过原厂菜单上限。高 ISO 请用最弱或默认。
+
+Weakest (-5)
+= 最弱（机身 -5）
+
+Default (body)
+= 默认（跟随机身）
+
+Low (+3)
+= 低增强（≈机身 +3）
+
+Strong (+5)
+= 强增强（机身 +5）
+
+Max (beyond menu)
+= 最强（超原厂上限）
 
 NR 4 (Default)
 = NR 4（默认）

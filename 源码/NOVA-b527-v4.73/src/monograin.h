@@ -31,7 +31,7 @@ enum { MG_GRAIN_OFF = 0, MG_GRAIN_LOW, MG_GRAIN_STD, MG_GRAIN_HIGH };
 #define MG_NR_BEYOND_MENU 1   /* 1 = High also writes NR index 0 (below the menu's -5; enabled per owner request) */
 #endif
 void mg_grain_edit(u8 *img, u32 type, int strength);   /* call from feat_ip_edit for every image; idempotent */
-void mg_sharp_edit(u8 *img, int level);                /* sharpening: 1=Low (180), 2=Medium (228), 3=Max (255); NR untouched */
+void mg_sharp_edit(u8 *img, int level);                /* plan level 1..5: 1=Weakest (52), 2=Default (untouched), 3=Low (180), 4=Strong (228), 5=Max (255); NR untouched */
 void mg_nr_edit(u8 *img, int idx);                     /* b497: write a camera NR level index (1 = menu -5, 12 = menu +5) */
 
 /* register-image offsets used (unit selection words are never touched) */

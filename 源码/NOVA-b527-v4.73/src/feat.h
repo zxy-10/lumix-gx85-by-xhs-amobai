@@ -17,8 +17,8 @@ typedef struct {
     int theme, theme_ver, opacity, open_combo;                       /* interface; theme_ver: old 8-theme index migration */
     int film_var, grain, grain_ver, texture, lmonod, nr_mode;         /* grain: 0 Off,1 Low,2 Standard,3 High; grain_ver=1 new four-choice layout */
     int video_nr;                                                    /* video NR level (0..3 -> NR index 0/4/8/12) */
-    int still_sharp;                                                 /* Fine-tune sharpening (0 Default,1 Low,2 Medium,3 Max) */
-    int img_ver;                                                     /* 1 = four-level NR/sharp encoding (migration marker) */
+    int still_sharp;                                                 /* Fine-tune sharpening (0 Weakest,1 Default,2 Low,3 Strong,4 Max) */
+    int img_ver;                                                     /* 2 = five-level sharp / four-level NR encoding (migration marker) */
     int c24, sscan, sscan_hz, ecm;                                   /* 4K 24p mode, Synchro Scan on + frequency (Hz x 100), EC in M */
     int lang;                                                        /* phase 4: 0 = camera language, else a NOVA language */
     /* G9P: G9 feature ports (g9menu.c); NOVA.CFG keys g9_* (G9P_CFG_ITEMS) */

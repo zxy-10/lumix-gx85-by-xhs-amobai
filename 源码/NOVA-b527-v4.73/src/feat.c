@@ -1931,8 +1931,10 @@ void feat_apply_engine(void)
     /* b443: Enhance detail/sharpness is a Video-section setting and only takes effect in the
      * Creative Video position (video_guard, which holds across an open menu); it works without
      * a film/Live LUT and while the fine-tune effects are off. */
-    int want_tex = video_guard && cfg.texture > 0 && cfg.texture <= 3;   /* video sharpening: 1 Low, 2 Medium, 3 Max */
-    int want_ssharp = !video_guard && cfg.still_sharp > 0 && cfg.still_sharp <= 3;   /* Fine-tune sharpening: stills/live view only */
+    /* Five-level sharpening: 0 Weakest (-5), 1 Default (body untouched, no engine override),
+     * 2 Low (+3), 3 Strong (+5), 4 Max (beyond menu). Plan stores cfg+1 so 0 stays "no override". */
+    int want_tex = video_guard && cfg.texture >= 0 && cfg.texture <= 4 && cfg.texture != 1;
+    int want_ssharp = !video_guard && cfg.still_sharp >= 0 && cfg.still_sharp <= 4 && cfg.still_sharp != 1;
     /* Index 1 (NR 4) is the camera's own default. The four-level UI may show it as an explicit choice, but the live
      * pipeline must leave the camera alone then, exactly like the smooth b527 pack: overriding NR on every preview
      * apply added needless register work and was one of the differences from that build. */
@@ -1974,8 +1976,8 @@ void feat_apply_engine(void)
      * different grey) while the chroma never arrived. 5 is what the camera itself puts in this byte for its own
      * tables, and it is what the build before the LUT dedup used (b117 = colour on hardware). Test 5 first. */
     p->lut_on = (u8)(want_lut || want_film); p->lut_flags = 5; p->tone_on = (u8)want_tone; p->sat_on = (u8)want_sat;
-    p->texture = (u8)(want_tex ? cfg.texture : 0);
-    p->still_sharp = (u8)(want_ssharp ? cfg.still_sharp : 0);
+    p->texture = (u8)(want_tex ? cfg.texture + 1 : 0);
+    p->still_sharp = (u8)(want_ssharp ? cfg.still_sharp + 1 : 0);
     p->nr_idx = (u8)(want_nr ? NR_LEVELS[cfg.nr_mode] : 0xff);
     p->video_nr = (u8)(want_vnr ? NR_LEVELS[cfg.video_nr] : 0xff);
     p->wb_on = (u8)want_wb; p->wb_r = (short)(100 + 2 * ab - gm); p->wb_g = (short)(100 + gm); p->wb_b = (short)(100 - 2 * ab - gm);
@@ -2291,7 +2293,7 @@ void feat_screenshot(void)
     X(t_contrast,-50,50) X(t_shadows,-50,50) X(t_highlights,-50,50) X(t_black,0,30) X(t_white,0,30) X(t_mid,-50,50) \
     X(cm_s0,-100,100) X(cm_s1,-100,100) X(cm_s2,-100,100) X(cm_s3,-100,100) X(cm_s4,-100,100) X(cm_s5,-100,100) X(cm_s6,-100,100) X(cm_s7,-100,100) \
     X(film_var,0,4) X(grain,0,4) X(grain_ver,0,1) X(lmonod,0,1) X(sscan_hz,2400,100000) X(cm_h0,-24,24) X(cm_h1,-24,24) X(cm_h2,-24,24) X(cm_h3,-24,24) X(cm_h4,-24,24) X(cm_h5,-24,24) X(cm_h6,-24,24) X(cm_h7,-24,24) \
-    X(lut,0,MAXLUT) X(texture,0,3) X(still_sharp,0,3) X(nr_mode,0,3) X(video_nr,0,3) X(img_ver,0,1) X(cinelike,0,1) X(cam_accent,0,5) \
+    X(lut,0,MAXLUT) X(texture,0,4) X(still_sharp,0,4) X(nr_mode,0,3) X(video_nr,0,3) X(img_ver,0,2) X(cinelike,0,1) X(cam_accent,0,5) \
     X(vq,0,8) X(open_gate,0,1) X(c24,0,3) X(sscan,0,1) X(alc_off,0,1) X(ecm,0,1)
 /* settings that are not fields of cfg: {key, variable, min, max, default} */
 #define EXTRA_ITEMS(X) X(lut_strength, ui_lut_strength, 0, 100, 100) X(wb_ab, wb_shift_ab, -12, 12, 0) X(wb_gm, wb_shift_gm, -12, 12, 0) \
@@ -2346,7 +2348,8 @@ void feat_defaults(void)
     cfg.grain = 0; cfg.grain_ver = 1;   /* explicit four-choice layout: 0 Off (default), 1 Low, 2 Standard, 3 High */
     cfg.nr_mode = 1;   /* stills NR level 1 = NR index 4 (levels 0..3 -> index 0/4/8/12) */
     cfg.video_nr = 1;  /* video NR level 1 = NR index 4; value 4 is reserved as "no override" during boot only */
-    cfg.img_ver = 1;   /* this firmware's cfg already uses the four-level NR/sharp encoding */
+    cfg.texture = 1; cfg.still_sharp = 1;   /* 1 = Default: camera's own sharpness untouched */
+    cfg.img_ver = 2;   /* five-level sharp (0 Weakest .. 4 Max) + four-level NR encoding */
     cfg.touch = 1;    /* touch pass (night 4): the touch hook is installed by default (not stored in NOVA.CFG). The old
                        * Interface > Touch control switch is gone (b199): touch is always on, menu_touch_on stays 1 and
                        * the hook stays so nothing leaks to the camera */
@@ -2711,7 +2714,13 @@ static void cfg_parse(char *buf)
         if (cfg.video_nr == 2) cfg.video_nr = 3;
         if (cfg.texture == 1) cfg.texture = 2; else if (cfg.texture == 2) cfg.texture = 3;
     }
-    cfg.img_ver = 1;
+    /* img_ver 1 -> 2: sharpening gained a Weakest (-5) choice below the old Default, so old
+     * values 0 Default / 1 Low / 2 Medium / 3 Max shift up by one to 1 / 2 / 3 / 4. */
+    if (!img_ver_key || cfg.img_ver < 2) {
+        cfg.texture++; if (cfg.texture > 4) cfg.texture = 4;
+        cfg.still_sharp++; if (cfg.still_sharp > 4) cfg.still_sharp = 4;
+    }
+    cfg.img_ver = 2;
     /* M exposure compensation became ON by default. Legacy configs (cfgreg<4) may contain the old forced ecm=0;
      * migrate those to ON once. New files write cfgreg=4 and can preserve a deliberate Off. */
     if (cfgreg < 4 && cfg.ecm == 0) cfg.ecm = 1;
@@ -2817,7 +2826,8 @@ static int img_effect_set(void)
     /* Real non-default image-side state only. The old leading `1 |` (and the always-1 cfg.live) made this true on
      * every boot, so even an untouched card ran a full feat_apply_look() and "Camera style restored" toast at start. */
     return cfg.look | cfg.lut | cfg.film_var | (cfg.look_strength != 100) | (cfg.look_colour != 1)
-         | cfg.texture | cfg.still_sharp
+         | (cfg.texture >= 0 && cfg.texture <= 4 && cfg.texture != 1)
+         | (cfg.still_sharp >= 0 && cfg.still_sharp <= 4 && cfg.still_sharp != 1)
          | (cfg.nr_mode >= 0 && cfg.nr_mode <= 3 && cfg.nr_mode != 1)
          | (cfg.video_nr >= 0 && cfg.video_nr <= 3 && cfg.video_nr != 1)
          | cfg.lmonod | (cfg.grain > 0)
@@ -2845,7 +2855,7 @@ void feat_boot_apply(void)
     /* v4.42: native camera first.  The body's own NR / sharpness / texture choices must survive a reboot, so NOVA's
      * own detail offsets are not auto-applied at start-up (they remain available from the Photo/Video pages for the
      * current session, where changing the row applies them). */
-    cfg.nr_mode = 1; cfg.video_nr = 1; cfg.texture = 0; cfg.still_sharp = 0;
+    cfg.nr_mode = 1; cfg.video_nr = 1; cfg.texture = 1; cfg.still_sharp = 1;
     int w_stamp = g9g_cfg_stamp, w_hal = g9g_cfg_hal, w_hdf = g9g_cfg_hdf;
     /* v4.48c: on a power-switch (warm) restart the camera's Photo Style table still holds the rows the previous
      * NOVA installed for its film / tone look.  Those records live in NOVA's own RAM (cbuf / monochrome record),
@@ -2858,7 +2868,7 @@ void feat_boot_apply(void)
     config w_cfg = cfg;
     cfg.look = 0; cfg.look_strength = 100; cfg.look_sat = 0; cfg.look_colour = 1;
     cfg.live = 0; cfg.lut = 0; auto_look = auto_lut = 0;
-    cfg.film_var = 0; cfg.grain = 0; cfg.lmonod = 0; cfg.texture = 0; cfg.still_sharp = 0; cfg.nr_mode = 4; cfg.video_nr = 4;
+    cfg.film_var = 0; cfg.grain = 0; cfg.lmonod = 0; cfg.texture = 1; cfg.still_sharp = 1; cfg.nr_mode = 4; cfg.video_nr = 4;
     g9g_cfg_stamp = 0; g9g_cfg_hal = G9G_HAL_OFF; g9g_cfg_hdf = 0;
     cfg.t_contrast = cfg.t_shadows = cfg.t_highlights = cfg.t_black = cfg.t_white = cfg.t_mid = 0;
     cfg.cm_s0 = cfg.cm_s1 = cfg.cm_s2 = cfg.cm_s3 = cfg.cm_s4 = cfg.cm_s5 = cfg.cm_s6 = cfg.cm_s7 = 0;
