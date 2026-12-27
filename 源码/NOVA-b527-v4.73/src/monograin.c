@@ -58,14 +58,14 @@ void mg_grain_edit(u8 *img, u32 type, int strength)
     p_poke8(a + MG_IMG_NR_POST, g_nr[strength]);
 }
 
-/* Five-level sharpening for both the Fine-tune and Video sections (plan level = cfg + 1, so 0 in a
+/* Four-level sharpening for both the Fine-tune and Video sections (plan level = cfg + 1, so 0 in a
  * plan still means "no override"): Weakest=52 (camera menu -5), Default=0 (leave the camera's own
- * sharpness untouched), Low=180 (old +3), Strong=228 (menu +5), Max=255 (beyond the camera menu).
+ * sharpness untouched), Strong=228 (menu +5), Max=255 (beyond the camera menu).
  * It does not touch the NR registers; NR is controlled separately by nr_mode / video_nr. */
-static const u8 g_vsharp[6] = { 0, 52, 0, 180, 228, 255 };
+static const u8 g_vsharp[5] = { 0, 52, 0, 228, 255 };
 void mg_sharp_edit(u8 *img, int level)
 {
-    if (level <= 0 || level > 5) return;
+    if (level <= 0 || level > 4) return;
     u16 g = g_vsharp[level];
     if (!g) return;                    /* plan level 2 = Default: camera sharpness untouched */
     u32 a = (u32)img;

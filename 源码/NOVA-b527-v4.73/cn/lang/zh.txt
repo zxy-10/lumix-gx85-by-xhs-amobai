@@ -2206,17 +2206,14 @@ In-camera noise reduction strength. Detail priority forces NR index 0 (below the
 Noise reduction strength: NR 0, NR 4, NR 8 or NR 12. NR 0 is below the camera menu's -5 minimum and experimental; NR 12 is the camera menu's +5 maximum.
 = 降噪强度选 NR 0、4、8、12。NR 0 低于机身下限，属实验档；NR 4 是默认，NR 12 最强。
 
-Sharpening from weakest to strongest: Weakest forces camera -5; Default leaves the camera setting untouched; Low (+3) and Strong (+5) match the camera menu; Max exceeds the menu limit. Use Weakest or Default at high ISO.
-= 锐度从弱到强：最弱强制机身 -5；默认沿用相机自身设置、不覆盖；低增强约等于机身 +3；强增强等于机身 +5；最强超过原厂菜单上限。高 ISO 请用最弱或默认。
+Sharpening from weakest to strongest: Weakest forces camera -5; Default leaves the camera setting untouched; Strong (+5) matches the camera menu maximum; Max exceeds the menu limit. Use Weakest or Default at high ISO.
+= 锐度从弱到强：最弱强制机身 -5；默认沿用相机自身设置、不覆盖；强增强等于机身菜单上限 +5；最强超过原厂上限。高 ISO 请用最弱或默认。
 
 Weakest (-5)
 = 最弱（机身 -5）
 
 Default (body)
 = 默认（跟随机身）
-
-Low (+3)
-= 低增强（≈机身 +3）
 
 Strong (+5)
 = 强增强（机身 +5）

@@ -152,20 +152,19 @@ The 8 images below live in `v4.73-发布包/预览/`. They are the release packa
 
 ---
 
-## Source-only follow-up: explicit five-level sharpness (v4.73 source, not packed into card BINs)
+## Source-only follow-up: explicit four-level sharpness (v4.73 source, not packed into card BINs)
 
-The sharpness menu in `源码/NOVA-b527-v4.73/` is now **five explicit levels from weakest to strongest**, so weakest / default / strongest are unambiguous (the old `Default / Low / Medium / Max` was misleading: Default was "unchanged", not weakest, and Low was already body +3). Both Photo (Enhance detail / sharpness) and Video (Enhance detail / sharpness) share the same choices:
+The sharpness menu in `源码/NOVA-b527-v4.73/` now has **four explicit levels from weakest to strongest**, so weakest / default / strongest are unambiguous (the old `Default / Low / Medium / Max` was misleading: Default was "unchanged", not weakest, and Low was already body +3). The vague `Low / Medium` steps are dropped. Both Photo (Enhance detail / sharpness) and Video (Enhance detail / sharpness) share the same choices:
 
 | Level (weak → strong) | UI label | `MG_IMG_SHARP` gain written | Equivalent body sharpness |
 | --- | --- | --- | --- |
 | 0 | Weakest (-5) | **52** | -5, weaker than the body default |
 | 1 | Default (body) | **not written** | keeps the camera's current -5..+5 setting |
-| 2 | Low (+3) | 180 | ≈ +3 |
-| 3 | Strong (+5) | 228 | +5 (camera menu maximum) |
-| 4 | Max (beyond menu) | 255 | beyond the camera menu limit |
+| 2 | Strong (+5) | 228 | +5 (camera menu maximum) |
+| 3 | Max (beyond menu) | 255 | beyond the camera menu limit |
 
-- **CFG & migration**: `cfg.texture` / `cfg.still_sharp` now encode 0..4 and `img_ver` is bumped 1→2. Existing `NOVA.CFG` files (`img_ver=1` or no key) migrate by shifting every old value up by one (old 0 Default → new 1 Default, old 1 Low → new 2, old 2 Medium → new 3 Strong, old 3 Max → new 4), preserving the user's effective setting; fresh installs default to 1 (body untouched) and do not trigger an engine override.
-- **Scope**: JPEG stills / live-view pipeline only; RAW and the NR registers are untouched (NR stays on its separate four-level `NR 0 / NR 4 (default) / NR 8 / NR 12` control). Pick **Weakest** or **Default** for high ISO / astrophotography.
+- **CFG & migration**: `cfg.texture` / `cfg.still_sharp` encode 0..3 and `img_ver` is bumped 1→2. Existing `NOVA.CFG` files (`img_ver=1` or no key) migrate once (old 0 Default / 1 Low → new 1 Default with no forced sharpening; old 2 Medium(+5) → new 2 Strong(+5); old 3 Max(255) → new 3 Max(255)), so existing gains are preserved; fresh installs default to 1 (body untouched) and do not trigger an engine override.
+- **What it does to a photo**: `feat_ip_edit` writes four detail-gain registers (`MG_IMG_SHARP`) every frame (128 = body 0, -5..+5 = 52..228), raising or lowering edge contrast and detail strength in the JPEG/live-view pipeline. Higher gain sharpens texture but also amplifies high-ISO noise and the sensor grain NOVA's grain effect deliberately reveals with low NR + high detail gain; **RAW bypasses these registers completely**, and NR remains on its separate four-level `NR 0 / NR 4 (default) / NR 8 / NR 12` control. Pick **Weakest** or **Default** for high ISO / astrophotography.
 - **Packaging state**: this change touches source only (`源码/NOVA-b527-v4.73/`: `src/pages.c`, `src/feat.c`, `src/feat.h`, `src/monograin.c`, `src/monograin.h`, `cn/lang/zh.txt`). The card BINs were NOT rebuilt; `v4.73-发布包/` and root `卡内文件/` still carry the original four-level menu until the next compiled release.
 
 ---
