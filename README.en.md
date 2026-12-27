@@ -124,6 +124,34 @@ This is a **fully open-source repository**: ready-to-copy card files (`卡内文
 
 ---
 
+## UI previews (menus & live Peek views)
+
+The 8 images below live in `v4.73-发布包/预览/`. They are the release package's own UI previews rendered by the PC simulator (byte-identical to the corresponding version's UI), showing the Chinese menus and live Peek views.
+
+### Live Peek views (v4.73: 53-slot cache + whole-page warm-up)
+
+| Live LUT · Peek view | Colour film · Peek view |
+| --- | --- |
+| <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-LUT%E9%A2%84%E8%A7%88.png" width="360"><br>`5/15`, Chinese LUT names (Film / GuZao / Leica / Movie / QingTian / FujiCC …); 10 fast toggles after warm-up = 0 SD misses | <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-%E8%83%B6%E7%89%87%E9%A2%84%E8%A7%88.png" width="360"><br>`1/26` colour-film group (Ektar 100 / Elite Color 200 / Gold 200 …); 20× b2 and 25× b1 toggles all CB-HIT after warm-up |
+
+### Real-Time LUT menu & home screen (v4.69)
+
+| Real-Time LUT full page | Home screen · Kodak 5207 LUT active |
+| --- | --- |
+| <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E5%9B%9E%E5%BD%92%E5%AF%B9%E6%AF%94.png" width="360"><br>Opacity 100%, Chinese card-LUT names, V-Log to 709 / V-Log L V-Gamut / V-Log L lift, card-LUT management on the right | <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E6%9F%AF%E8%BE%BE5207-%E7%94%9F%E6%95%88.png" width="360"><br>Portra 400 film + Kodak 5207 Real-Time LUT active, top bar shows the current combination |
+
+### Fine-tune page: grain layout, greying & cursor skip (v4.63 / v4.64 / v4.66)
+
+| v4.63 three-step comparison (760×1732) | v4.64 three-step comparison (760×1732) |
+| --- | --- |
+| <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.63-%E9%A2%97%E7%B2%92%E5%B8%83%E5%B1%80%E8%BF%98%E5%8E%9F%2B%E5%85%B3%E9%97%AD%E7%81%B0%E5%8C%96-%E9%A2%84%E8%A7%88.png" width="300"><br>① Grain strength / Colour grain / Grain tone layout restored; ② dependent rows greyed when strength is Off; ③ greyed rows scroll past on ↓ | <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.64-%E7%81%B0%E8%89%B2%E8%A1%8C%E5%85%89%E6%A0%87%E8%B7%B3%E8%BF%87-%E9%A2%84%E8%A7%88.png" width="300"><br>Cursor skips disabled grey rows: with grain Off it jumps from Colour grain past Grain tone to Date stamp, and likewise upward |
+
+| v4.66 grain strength Off | v4.66 grain On |
+| --- | --- |
+| <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E5%BC%BA%E5%BA%A6%E5%85%B3%E7%81%B0%E5%8C%96%E8%B7%B3%E8%BF%87.png" width="360"><br>Greyed rows + cursor skip active; right-hand preview shows the seven-segment date stamp | <img src="v4.73-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E9%A2%97%E7%B2%92%E5%BC%80.png" width="360"><br>Grain Low, Colour grain On, Grain tone Positive, with the positive-tone help card on the right |
+
+---
+
 ## Latest release (v4.73 · 2026-12-26)
 
 **Summary**: v4.70 accelerates grain rendering (hand-written Thumb-2 hot loops + fused chroma/luma pass, byte-identical output); v4.72 smooths Peek switching (table cache 29→53 slots, neighbor prefetch, no `NOVA.NEW` writes during Peek, tighter compact dirty bands); v4.73 adds idle whole-page warm-up of the entire table group. **Image/filter output, CFG keys and UI are unchanged; 5 UI pages + 2 Peek screenshots are byte-identical to v4.70.** Real-camera switching latency has not been measured yet.
