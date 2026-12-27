@@ -1,0 +1,19 @@
+# \LUTS\NAMES.TXT
+# 只改 Live LUT 里显示的名字；.cube 文件名仍须是 1-8 位字母/数字 + .CUB
+# 格式：主文件名=中文显示名（UTF-8；左边大小写不敏感，可写 .CUB）
+# 下面的例子按 F:\QQ 里那批 33³ cube 的 8.3 文件名给出；按需保留/修改
+FUJICC=富士CC
+FUJINC=富士NC
+COOL=冷白皮
+RICOHP=理光正片
+RICOHN=理光负片
+KODAK400=柯达400
+KDK5207=柯达5207
+KDK5219=柯达5219
+PORTRA40=人像400
+FUJI100F=富士Pro100F
+NCU400=N CU400
+SCU400=S CU400
+# 以后新增的 cube 示例：
+# MYLUT=我的电影负片
+# 当前字库约 885 个常用汉字；缺字会显示不出来，需要把字加入字库

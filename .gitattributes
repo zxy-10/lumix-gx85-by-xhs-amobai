@@ -1,0 +1,3 @@
+# Preserve exact bytes of all firmware binaries, card manifests, sources and docs.
+# Never apply CRLF/LF conversion: SHA-1 / SHA-256 manifests verify raw bytes.
+* -text

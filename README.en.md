@@ -1,0 +1,173 @@
+# NOVA Chinese Custom Firmware · Panasonic Lumix GX85 / GX80
+
+A Chinese-localized custom build based on the open-source NOVA firmware. **Latest release: v4.73 (2026-12-26, b527 line)**; baseline release: **b527 (2026-12-19 final)**.
+
+This is a **fully open-source repository**: ready-to-copy card files (`卡内文件/` and `v4.73-发布包/卡内文件/`), complete v4.73 source (`源码/NOVA-b527-v4.73/`, 232 entries), baseline b527 source (`源码/NOVA_CN-main/`), reverse-engineering / build / regression / packaging tools (`逆向工具/` plus `tools/`, `gen/`, `host/` in the source trees), per-version research reports and UI previews (`v4.73-发布包/研究报告/`, `预览/`), acceptance reports and on-camera telemetry (`验收报告/`), plus full Chinese/English documentation and SHA-1 / SHA-256 manifests.
+
+> Only the NOVA SD-card payload, Chinese language pack and all self-developed source/tools are included. The first-time installer and decrypted Panasonic firmware images are NOT included. A stock camera must first be patched once with the original NOVA installer; afterwards updates are card-root file replacement.
+
+---
+
+## Latest release (v4.73 · 2026-12-26)
+
+**Summary**: v4.70 accelerates grain rendering (hand-written Thumb-2 hot loops + fused chroma/luma pass, byte-identical output); v4.72 smooths Peek switching (table cache 29→53 slots, neighbor prefetch, no `NOVA.NEW` writes during Peek, tighter compact dirty bands); v4.73 adds idle whole-page warm-up of the entire table group. **Image/filter output, CFG keys and UI are unchanged; 5 UI pages + 2 Peek screenshots are byte-identical to v4.70.** Real-camera switching latency has not been measured yet.
+
+Card-root files are in `v4.73-发布包/卡内文件/` (23 files; copy to the SD card root, next to `DCIM`; `NOVA.CFG` is an optional sample config — skip it to keep your own settings):
+
+| File | Size (B) | SHA1 | Notes |
+| --- | ---: | --- | --- |
+| `GX80LDR.BIN` | 2,040 | `ab58e8ee9c643c13bd284f06e273be6b0d7db390` | Launcher; picks v1.2 / v1.3 payload by camera firmware (same as v4.70; replaces the old 2,048 B loader) |
+| `NOVA12.BIN` | 581,664 | `cdb1a3c97e4eeb24bf5b2609b44390679db20a22` | Main payload for camera fw v1.2 (`_end 0x9018c4`, 36,668 B free main RAM) |
+| `NOVA13.BIN` | 581,992 | `b4076d03859455a963289d8e59cb475078dff8b3` | Main payload for camera fw v1.3 (`_end 0x901a04`, 36,348 B free main RAM) |
+| `NOVAZH2.BIN` | 270,930 | `786f6f81a22f97f61a3ac713935516e33ff3757b` | Chinese glyph pack (since v4.70; unchanged in v4.73; must be updated with firmware) |
+| `NOVALUTS.BIN` | 157,060 | `0d4f9af9e11edf5f724d6f3136a20c03cc4c48b2` | Built-in film / LUT library |
+| `NOVALUTS.IDX` | 1,428 | `1e8f7ee046ec486f120a8c7a1b01417862039392` | LUT index |
+| `LUT01.GX3` – `LUT06.GX3` | 2,203 each | see `SHA1SUMS.TXT` | Stock card-root LUT slots 01–06 |
+| `LUT07.GX3` | 2,203 | `bb8dec0f780c48c59a9f999352d47100a32f14ce` | FujiCC (Chinese label from glyph pack) |
+| `LUT08.GX3` | 2,203 | `39ffe025c28cf7f22ae759cafb9826457ecfd0f7` | FujiNC |
+| `LUT09.GX3` | 2,203 | `c9ee8fdfbba088887c8614a1041086063366f523` | CoolWhite |
+| `LUT10.GX3` | 2,203 | `9c6006604fc544df8166073424d2e5d7fcf0fb5d` | RicohNeg |
+| `LUT11.GX3` | 2,203 | `96cdc652d120ce8d39c0c7ad545c5865d64980ab` | RicohPos |
+| `LUT07-11-说明.txt` | 2,155 | `305dc9fdfe678ee2bbdbb1cf3c77a8b3a33505e4` | Chinese names, origin and SHA1 of the 5 added GX3 LUTs |
+| `LUT中文名-对照表.txt` | 1,183 | `529480236544f3ac07f0ee592170a30c23b1267d` | Complete Chinese LUT name mapping |
+| `NOVA.CFG` | 1,722 | `721cc0b10c75d1b98791f6a0a5219a808a3e909c` | Optional sample config (from v4.55; no `date_fmt` → short date) |
+| `SHUTTER.WAV` | 36,776 | `bfee2c53d524e1ecb9806184c4c339fba212bbe0` | Optional custom shutter sound sample |
+| `SHA1SUMS.TXT` | 595 | `4c3168b9ecf6e8ee27f3f28f387908821eb83674` | 11 core card files, SHA-1 (LF) |
+| `SHA256SUMS.txt` | 859 | `17c8c7b54ade76b585dc85efd56d547158b8ca21` | Same 11 files, SHA-256 |
+
+Key SHA-256 values (matching `v4.73-发布包/卡内文件/SHA256SUMS.txt`):
+
+| File | SHA-256 |
+| --- | --- |
+| `GX80LDR.BIN` | `b8b9bb015b29c8335dbf16c9b177c1e445faeff9d3fffc18725b3e440d21cc05` |
+| `NOVA12.BIN` | `e92a48a33d8d7a8ddf5aced5b090c9b0d8f8701f603e34fdd0d57e91c218108b` |
+| `NOVA13.BIN` | `26aa89dd405535f455786d077a88ffb2f8949560d3b33fbd46d7edf024b99e89` |
+| `NOVAZH2.BIN` | `934a9c673012fa56277049bb3957caf054d86b9859c054d3233d5afea5bc672b` |
+
+Integrity: `v4.73-发布包/校验/发布包-SHA256.txt`, `v4.73-发布包/卡内文件/SHA1SUMS.TXT` & `SHA256SUMS.txt`, and repository-wide `MANIFEST-GITHUB-SHA256.txt`.
+
+Archives: root `NOVA-b527-v4.73-发布包-20261226.zip` (8,100,072 B), extracted full package at `v4.73-发布包/` (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/`, `校验/`, 11 research reports in `研究报告/`, 8 PNG previews in `预览/`, and `源码/NOVA-b527-v4.73-完整源码-20261226.zip`).
+
+### v4.73 highlights (idle whole-page cache warm-up)
+
+- **Why**: after v4.72, fast repeated Peek toggles could still stutter; ±2 / 80 ms prefetch was too late, and the full LUT/film pages had cold caches.
+- **Change** (only `src/menu.c`, `preview_prefetch_tick`): on full LUT / film-rack pages, non-compact, 150 ms after page entry, with no picker/confirm/adj, no pending look, and no key/touch activity, warm the entire current table group into the 53-slot cache (about 13 LUT items, up to 26 films; max 1 missing table per idle tick). ±2 prefetch remains as a fallback inside Peek. `.cube` LUTs and V-Log base card LUTs are not warmed; built-in V-Log copies from memory without SD reads.
+- **Verification** (debug emulator, G-card CFG): LUT page wait b60 → warm 13, 0 additional SD reads on Peek entry; 10 fast toggles = 8 CB-HIT + 2 built-in V-Log, 0 SD misses. Film group 1 (26 films) wait b80 → warm 30; 20× b2 / 25× b1 Peek toggles all CB-HIT, 0 SD misses; waiting only b8 (264 ms) also hits all. 5 UI pages + 2 Peek screenshots byte-identical to v4.70; 0 warnings both builds; mkv13 0 unresolved.
+- **Memory**: 36,348 B (v13) / 36,668 B (v12) free main RAM; Chinese pack need 26,302 B (9,986 / 10,306 B spare); gcap 10,112 / 10,432 B; cache 53 slots = FAR 29 + main RAM 24×1641 = 39,384 B; `.far` tail unchanged (0x7ffc40 / 0x7ffb40).
+- **Card logs**: G 3F66CBCA (12/12, CFG untouched), H DD20814C (11/11, CFG untouched), with pre-write backups. **Real-camera timing not yet measured.**
+
+### v4.72 highlights
+
+- Root cause (emulator): 26 first-switch film tables all FC-MISS (2,187 B read from `NOVALUTS.BIN` each), first LUT round reads `.GX3`; `film_cache` 18 slots too small and `cube_cache` 29 slots evicted by cross-contamination; `NOVA.NEW` still written after idle; compact repainted/hashed 3 strips below the panel.
+- Changes: `CUBE_CACHE` 29→53; `feat_preview_warm_lut/film` + menu ±2 prefetch (80 ms, no pending look); no `NOVA.NEW` writes during compact Peek; compact repaints only the panel (`PK_Y..PK_Y+PK_H = 64..334`) after the first frame.
+- Verification: v4.70 51-look sweep had 26 first-round misses → v4.72 has 1 initial miss; LUT slow/fast switching 0 misses; UI/Peek screenshots identical to v4.70; 0 warnings / 0 unresolved.
+- Note: off-menu glyph cache shrank from ~49 KB to ~10.3 KB; powering off inside Peek may lose the last preview selection.
+
+### v4.70 highlights (Thumb-2 grain hot loops + fused chroma/luma, byte-identical output)
+
+- New `src/g9grain_arm_asm.h` embedded from `g9grain.c` under `__arm__`: `g9g_apply_row_fast_arm` (kc=40/ka=5/kd=1 3×3 convolution + `amp[y]` + toward-zero /128 + clamp; `KERN[0..3]` only) and `g9g_noise_row_arm` (rowkey + NOISE_IDX hash, 4-sample unroll).
+- BT.601 luma cancellation is exact (Cb/Cr row coefficient sums are zero), chroma loop unrolled 2→8, and `g9g_band_fused` computes chroma then luma per row in one band pass (halo in-place and no-halo paths, fmt 0/1, fallback if fused returns non-zero).
+- Instruction counts (Unicorn ARM, 4592 wide, 16MP estimate — **not camera time**): luma 658.3M→535.3M (−18.7%); chroma fmt0 722.7M→608.1M (−15.9%); separate total 1,381.0M→1,143.4M (−17.2%); fused 1,131M (−18.1% vs v4.69).
+- Verification: 18/18 + fused 24/24 byte-identical vs v4.69; 5 UI screenshots identical; mkv13 0 unresolved; 0 warnings. **Not tested on a real camera.**
+
+### v4.68 / v4.69 summary (included in v4.73)
+
+- **v4.68**: fixed `level_size` and focus peaking boost (`peak_sens`/`peak_noiso`/`peak_col`) not applying at boot; applied once when the camera returns to shooting view with the NOVA menu closed. ECM and camera-setting snapshots remain intentionally non-auto-restored (v4.42 design).
+- **v4.69**: moved all 29 LUT cache slots into `.far` tail (`cube_cache[29][1641]`), freeing ~39 KB of main RAM without changing results, UI or CFG keys; 85 LUTs × 2 reads = 170/170 success; `.far` tail spare 960 B (v13) / 1,216 B (v12).
+
+### v4.73 install, verification & caveats
+
+1. Copy all 23 files from `v4.73-发布包/卡内文件/` to the FAT32 SD card root (next to `DCIM`); minimum firmware overwrite: `GX80LDR.BIN`, `NOVA12.BIN`, `NOVA13.BIN`, `NOVAZH2.BIN`. Skip `NOVA.CFG` to preserve your settings.
+2. Optionally verify with `SHA1SUMS.TXT` / `SHA256SUMS.TXT` (11 files).
+3. Eject safely and boot. If `NOVA.CFG` has `grain=0`, set grain strength to Low/Standard/High to exercise the v4.70 accelerated grain path.
+4. Whole-page warm-up needs ~0.5–1 s idle; entering Peek immediately and tapping very fast may still hit the card once or twice. `.cube` LUTs and V-Log base card LUTs are not warmed. Powering off in Peek may lose the last selection.
+5. Known 64 GB exFAT card quirk (unfixed): first boot after switching cards may black-screen/reset once after ~2 s; 32 GB FAT32 unaffected. `NOVAZH2.BIN` must be updated with the firmware; old `NOVAZH.BIN` is neither shipped nor needed.
+6. Rollback: restore `NOVA13.BIN` / `NOVA12.BIN` / `NOVAZH2.BIN` / `GX80LDR.BIN` / `NOVA.CFG` / manifests from your pre-write backup, or use `NOVA-b527-v4.70-发布包-20261226.zip`. Temporary stock UI: rename or delete card-root `GX80LDR.BIN`.
+
+---
+
+## Baseline release (b527 · 2026-12-19 final)
+
+Root `卡内文件/`, `NOVA-b527-中文固件-发布包.zip` and `MANIFEST-SHA256.txt` preserve the b527 baseline release as a historical reference.
+
+| File | Size (B) | SHA1 | Notes |
+| --- | ---: | --- | --- |
+| `GX80LDR.BIN` | 2,048 | `827cdb555d7d13a679f0bfbdcd97354f15121638` | Launcher; picks v1.2 / v1.3 payload |
+| `NOVA12.BIN` | 558,880 | `c59e0245d66373f1172177bf101ebb1f22db866d` | Main payload for camera fw v1.2 (`_end 0x008fe4f4`, 49,932 B free RAM) |
+| `NOVA13.BIN` | 559,280 | `3aa816de61d25dc210226de218c3f1d58b7c5a4d` | Main payload for camera fw v1.3 (`_end 0x008fe674`, 49,548 B free RAM) |
+| `NOVAZH.BIN` | 721,390 | `eead06209d41c3796d939d44af2cc7483ac54c89` | Slim Chinese glyph pack (748 strings / 581 chars / 6 fonts) |
+| `NOVAZH2.BIN` | 259,190 | `cc73c180c14e6fbcbd434c990efd23f1a36d127c` | Chinese glyph pack copy (NOVAZH2) |
+| `NOVALUTS.BIN` | 157,060 | `0d4f9af9e11edf5f724d6f3136a20c03cc4c48b2` | Built-in film / LUT library |
+| `NOVALUTS.IDX` | 1,428 | `1e8f7ee046ec486f120a8c7a1b01417862039392` | LUT index |
+| `LUT07.GX3` – `LUT11.GX3` | 2,203 each | see `卡内文件/SHA1SUMS.TXT` | Writable card-root LUT slots |
+
+Optional custom assets: `SHUTTER.WAV` (or `SHUTTER1.WAV`–`SHUTTER5.WAV`), `SPLASH.BIN` (shutdown splash, ≤ 38,912 B), `\LUTS\NAMES.TXT` (LUT display aliases; see `NAMES.TXT-示例`).
+
+Integrity: `MANIFEST-SHA256.txt` (573 entries; 574 files including itself), `卡内文件/SHA1SUMS.TXT` (12 card-root files, SHA-1; top-level `SHA1SUMS.TXT` repeats them, LF). Full baseline archive: `NOVA-b527-中文固件-发布包.zip` (8,994,126 B, 574 files, SHA256 `e3d28c09c093090b0bc64a8df2d7d8cc2b97a3cd16fd495c3ec8681285810db0`).
+
+### Highlights of b527
+
+- **M-mode exposure compensation ON by default**: `cfg.ecm=1` in `feat_defaults()`; `ecm_poll()` sets the "EC available" capability bit in the M records while NOVA runs and only clears the bit it set, never rewriting the camera's own menu setting. Legacy `NOVA.CFG` files (`cfgreg<4`) with the old saved `ecm=0` migrate to enabled; files written by this build store `cfgreg=4`, where an explicit `ecm=0` turns it off.
+- **Chinese UI & glyph packs**: Chinese/English only, `NOVALANG.BIN` removed; `NOVAZH.BIN` + `NOVAZH2.BIN` load glyphs on demand (748 strings / 581 chars / 6 fonts), safe fallback to English when missing; colloquial help rewrite; fixed the `ISO Auto max. (video)` mistranslation and restored the Glow/Halation mutual-exclusion note; added `No card` / `Unknown` translations.
+- **Progress-bar fix (b527 core)**: the render worker calls `ovl_progress_pump()` at each 10% step (the camera does not schedule NOVA tasks during the JPEG capture hook). 10 blocks × 60 px, 4 px gap, 636 px total; rounded up to the current ten (1..10→10 … 81..90→90, 91..99 stays 90, 100 only on real completion).
+- **Separate four-level NR & sharpness for stills and video**: NR `0 / 4 (default) / 8 / 12` → NR index `0/4/8/12` (NR 0 is below the camera's -5 minimum, experimental); sharpness `Default / Low / Medium / Max` → gain `0/180/228/255` (no NR write). Stills use `nr_mode` + `still_sharp`; video uses `video_nr` + `texture`; isolated by `video_guard`. `img_ver=1` marks the four-level encoding; legacy three-level configs migrate once, upgraded files are untouched.
+- **Grain explicit four-level layout**: `Grain (photos)` drops "Film default" and keeps `Off / Low/Fine / Standard/Mid / High/Coarse`; `grain=0..3` + `grain_ver=1`; old five-value configs migrate once (film default→Off etc.).
+- **15-axis screen calibration**: brightness, contrast, saturation, temp blue/yellow, tint magenta/green, midtones, and per-channel R/G/B gain/offset/saturation (-50..+50); live 24-patch sRGB ColorChecker + 16-step grey preview, SET for original-colour compare; applied to the GX85 LCD output stage (approximate, with 5 stock-firmware fingerprint checks); stored in `NOVA.CFG` as `lcdc0..lcdc14`, restored on power-up.
+- **LUT strength memory**: `lut_strength=0..100` in `NOVA.CFG` (migrated from `look_strength` when missing), restored on power-up, separate from the per-LUT strength; rapid Live LUT switching uses a cost-adaptive rebuild gap (3× measured cost + 100 ms, clamped 180–500 ms).
+- **High-bitrate playback fix**: `expo.c` PANA rate-header parser accepts both `1e 00 00 00` and `1e 00 03 00 <rate>`.
+- **Coalesced preview apply & partial redraw**: `FL_LOCAL` rows (WB warmth/tint, still/video NR & sharpness) update the display immediately and defer expensive engine/LUT re-apply by 140 ms after typing stops (periodic commit every 300 ms during a long hold); pending applies flush before release, leaving the menu, non-local edits, key switches and touch actions. Changing a local value repaints only the row and the big preview value bands; toast-only frames repaint only the toast area; list scrolling drops one 48-row band.
+- **Slimmer UI**: wallpaper feature removed; 54 2-bit 4-level icons (28×28, round theme badges); 11 menu themes (Cloud/Mint/Sky/Peach/Lavender/Teal/Black/Rose/Sand/Ocean/Plum) with opaque cards/panels/selection, accent-filled selected row, 3 px focus frame, four-swatch theme preview; dirty-band partial repaint + full-pixel hash; System page keeps `Card free`, temperature, battery, shutter count, firmware.
+- **Retained NOVA features**: film grain / soft glow / halation / date stamp (b514 scalar core, 0 NEON in `g9grain.o`); Tone tuner / Colour mixer; 3D LUT & Live LUT; Hidden quality / Open gate / 4K 24p / Synchro Scan; focus peaking boost; custom level gauge; inertial touch scrolling; custom shutter sound (48 KiB PCM buffer, 4 loudness levels, 5 slots); custom shutdown splash.
+
+## Repository layout (baseline package root + full v4.73)
+
+| Path | Description |
+| --- | --- |
+| `v4.73-发布包/` | Extracted v4.73 package (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/`, `校验/`, `研究报告/`, `预览/`, `源码/`) |
+| `v4.73-发布包/卡内文件/` | 23 v4.73 ready-to-copy card files + `SHA1SUMS.TXT` + `SHA256SUMS.txt` |
+| `v4.73-发布包/研究报告/` | 11 per-version research reports, v4.61 → v4.73 |
+| `v4.73-发布包/预览/` | 8 UI / Peek PNG previews |
+| `v4.73-发布包/校验/` | Card manifest copies + `发布包-SHA256.txt` |
+| `源码/NOVA-b527-v4.73/` | **Latest v4.73 full source (232 entries)** including `src/g9grain_arm_asm.h` |
+| `源码/NOVA_CN-main/` | Baseline b527 active source (`src/`, `cn/`, `gen/`, `host/`, `test/`, `emu.py`, `tools/`, `docs/`, `sdk/`) |
+| `卡内文件/` | Baseline b527 card files and `SHA1SUMS.TXT` |
+| `逆向工具/port13/` | v1.2→v1.3 address-relocation tools (no `fwreloc.pkl` cache) |
+| `逆向工具/工作区脚本/` | Build and firmware analysis scripts (`build_v13_b353.ps1`, `build_cn_v12.ps1`) |
+| `逆向工具/回归测试/` | Photo-core hash baseline, fill regression, USB monitors |
+| `逆向工具/发布打包/` | Historical packaging scripts and `NAMES.TXT` |
+| `验收报告/` | Acceptance report,专项 reports and on-camera telemetry CSVs |
+| `安装说明.txt` | Baseline install steps, card files, calibration/shutter/splash notes, verification and rollback |
+| `当前版本说明-20261219.txt` | Authoritative baseline state, final build results and document index |
+| `b527-更新说明.txt` / `b527-简短更新说明.txt` | b527 development log |
+| `源码与逆向工具说明.md` | Directory guide, rebuild steps and tool inventory |
+| `NOVA-b527-v4.73-发布包-20261226.zip` | v4.73 original archive (7.8 MB) |
+| `NOVA-b527-v4.70-发布包-20261226.zip` / `NOVA-b527-v4.68-发布包-20261225.zip` | Historical release archives |
+| `NOVA-b527-中文固件-发布包.zip` | Baseline b527 full package (8.99 MB / 574 files) |
+| `MANIFEST-SHA256.txt` | Baseline b527 SHA-256 manifest (573 entries) |
+| `MANIFEST-GITHUB-SHA256.txt` | Repository-wide SHA-256 manifest |
+
+## Install (camera already running NOVA)
+
+For v4.73 follow "v4.73 install, verification & caveats" above or `v4.73-发布包/安装说明.txt`.
+
+For the b527 baseline: copy all 12 files from root `卡内文件/` to the FAT32 SD card root (next to `DCIM`), keeping `NOVA.CFG` and `NOVALUTS.*`; eject and boot. `NOVA12.BIN` and `NOVA13.BIN` coexist; `GX80LDR.BIN` selects by camera firmware. Optional assets: `SHUTTER.WAV` / `SHUTTER1..5.WAV`, `SPLASH.BIN`, `\LUTS\NAMES.TXT` (see `源码/NOVA_CN-main/docs/USER_GUIDE_CN.txt` and `安装说明.txt`). A stock camera requires a one-time loader install with the original NOVA installer (see `安装说明.txt` section 3).
+
+## Verification
+
+- **b527**: ARM rebuild of `NOVA12.BIN` / `NOVA13.BIN` 0 warnings, byte-identical; `g9grain.o` 0 NEON; glyphs regenerated from `cn/lang/zh.txt` match; `zh_verify.py` 168 glyphs, 0 mismatches; `MANIFEST-SHA256.txt` (573) and both card manifests (12) pass.
+- **v4.70**: Unicorn Cortex-A7 18/18 + fused 24/24 byte-identical vs v4.69; 5 UI screenshots identical; mkv13 0 unresolved; 0 warnings.
+- **v4.72 / v4.73**: 51-look sweep 1 initial miss in v4.72; 0 SD misses after whole-page warm-up in v4.73; 5 UI pages + 2 Peek screenshots byte-identical to v4.70; 0 warnings; mkv13 0 unresolved.
+- Commands: `sha256sum -c MANIFEST-GITHUB-SHA256.txt`; inside a card root: `sha1sum -c SHA1SUMS.TXT` and `sha256sum -c SHA256SUMS.txt`.
+- Excluded: `out/`, `tools/port13/cache`, `__pycache__`, personal photos and decrypted firmware.
+
+## Known limits & rollback
+
+- Screen calibration is an approximation: axis strengths are not guaranteed equal to a GX9 and the hardware write is not calibrated on a real unit. On trouble remove the battery, write back b502 and delete the `lcdc` lines from `NOVA.CFG`, or delete the whole file.
+- `NR 0` is below the camera's -5 minimum and experimental; after upgrading check NR/sharpness/grain.
+- v4.70/v4.72/v4.73 acceleration and warm-up **have not been systematically timed on a real camera**. Powering off inside Peek may lose the last selection.
+- Temporary stock UI: rename or delete card-root `GX80LDR.BIN` and boot. Defaults: `Tools → Reset NOVA settings` or delete `NOVA.CFG`.
+- Community custom firmware; flash at your own risk. Confirm camera firmware (v1.2 / v1.3) and back up the card first.
+
+## Open-source scope & license
+
+All source (`源码/NOVA-b527-v4.73/`, `源码/NOVA_CN-main/`), all tools (`逆向工具/`, plus `tools/`, `gen/`, `host/`, `test/`, `emu.py`, `build.sh`, `cn/build-*.sh`), all research reports, previews, acceptance reports and checksum manifests are open. Based on NOVA (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause). See `源码/NOVA_CN-main/LICENSE` and third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.
