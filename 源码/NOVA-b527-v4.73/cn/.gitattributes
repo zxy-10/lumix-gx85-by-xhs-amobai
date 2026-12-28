@@ -1,2 +1,0 @@
-# Preserve exact upstream bytes for checksum verification (overrides root rules).
-* -text
