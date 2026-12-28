@@ -33,11 +33,9 @@ REPO = BASE.parent                               # 仓库根
 ZIP_FILE = BASE / "NOVA-Installer-1.1.1-windows-x64.zip"
 CARD_PKG = BASE / "NOVA-1.1.1.zip"
 SUMS_FILE = BASE / "SHA256SUMS-nova-zh-cn-1.1.1"
-# 优先写最新发布包；旧包保留作为回退
+# 仓库仅保留最新发布包
 CARD_SOURCES = [
     ("v4.93", REPO / "v4.93-发布包" / "卡内文件"),
-    ("v4.92", REPO / "v4.92-发布包" / "卡内文件"),
-    ("v4.73", REPO / "v4.73-发布包" / "卡内文件"),
 ]
 CARD_VERSION, CARD_SRC = next(
     ((v, p) for v, p in CARD_SOURCES if p.is_dir()), ("未找到", None)
