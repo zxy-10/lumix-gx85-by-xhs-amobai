@@ -1,48 +1,73 @@
-NOVA LUT 一键导入工具（Windows）
-================================
+NOVA LUT 一键导入工具 v2（Windows，零依赖）
+============================================
 
-适用：把从网上购买的/自己导出的 .cube LUT 放进 Lumix GX80/GX85 的 SD 卡，再由 NOVA 固件导入。
+适用：松下 GX80 / GX85 / GX7 Mark II 的 NOVA 中文固件（v4.73 及以后，含 v4.93）。
+把任意常见文本 LUT 转成机身能直接识别的标准 3D .cube，并让你自己决定写卡时的中文显示名。
 
-【最简单用法】
-1. 用读卡器把相机的 SD 卡接到 Windows 电脑，记下盘符（例如 G:\）。
-2. 双击本文件夹里的「NOVA-LUT一键导入.bat」。会打开一个窗口。
-3. 点「选择 .cube 文件（可多选）」选你要导入的 .cube；或者点「选择整个文件夹」自动取该文件夹第一层所有 .cube。
-   可以一次选多个文件，不必改文件名，中文名/长英文名都可以。
-4. 点「选择 SD 卡根目录」，选有 NOVA13.BIN / NOVA12.BIN / DCIM 的那一层（不是 LUTS 文件夹里面）。
-   工具通常会自动检测唯一插入的相机卡。
-5. 点「开始导入到 SD 卡」。成功后窗口会列出每个原文件 → 卡上短文件名和显示名。
-6. 安全弹出 SD 卡，插回相机，开机进入 NOVA 菜单。
-7. 打开 LUT 页，右下角固定有卡上LUT管理。检测到卡上有 `.cube` 时按钮会显示 `Import card LUTs (数量)` 并高亮；按 SET 或触摸。
-8. 确认页会提醒“转换成功的 .cube 会从卡上删除，请保留电脑备份”。按 SET/右键/点 Yes 确认。
-9. 等转换进度完成。完成页显示成功/保留/失败计数和首个失败原因，约1.4秒后自动重扫并回到LUT列表；新 LUT 出现在左侧两列中。
-10. 选中 LUT 按 SET 应用，按 Fn1 可调 Opacity 0–100%。
-11. 也可按 Fn2 提前离开进度页，转换在后台继续；若仍在LUT页会自动刷新，若已退回拍摄界面则等几秒再进LUT页。
+【一句话流程】
+双击「NOVA-LUT一键导入.bat」→ 选文件或把文件拖进窗口 → 在表格里改中文名 → 选 SD 卡 → 点「开始导入到 SD 卡」
+→ 插卡回相机 → NOVA 菜单 LUT 页 → 点右下角「Import card LUTs」。
 
-【工具会自动做什么】
-- 检查扩展名：只处理 .cube。
-- 检查标准 3D LUT：必须 LUT_3D_SIZE 2..65，数据行数=N³；不支持的1D LUT/格式错误会明确拒绝，不会复制。
-- 自动把文件名变成相机能读的8.3短名：最多8位，只含大写字母/数字，扩展名统一 .CUB。
-  例如 Kodak Portra 400.cube → KODAKPOR.CUB；中文名 → LUT.CUB 或 LUTnn.CUB。
-- 自动建立 SD卡:\LUTS 文件夹。
-- 已有同名但内容不同的文件时自动加序号（KODAKP01.CUB），不覆盖原有LUT。
-- 重复运行同一批文件：检测到已存在且内容相同会跳过，不重复生成。
-- 在 LUTS\NAMES.TXT 中写入「短文件名=原文件名」映射，让卡上列表直接显示你原来的名称；
-  已有NOVACS...等其他行或别人的别名会保留，只替换本次短名的映射。
-- 不改电脑上的原始 .cube，也不删除你的源文件。
+【支持的输入格式（按文件内容自动识别，不看扩展名）】
+  .cube      Adobe / DaVinci Resolve 标准 3D（含 DOMAIN_MIN/MAX、LUT_3D_INPUT_RANGE、
+             1D shaper + 3D 组合；shaper 会自动烘焙进 3D）
+  .3dl       Autodesk / Flame / Lustre 整数 3D（蓝色最快，自动识别 8/10/12/16-bit，
+             含 3DMESH / Mesh 头；自动转置红最快）
+  .spi3d     Sony Pictures Imageworks SPI 3D（显式索引、允许乱序、非立方网格自动重采样）
+  .csp       cineSpace 3D（红色最快，含 preLUT 自动烘焙；非立方网格自动重采样）
+  .mga/.m3d  Pandora 3D（蓝色最快，4 列「索引 R G B」）
+  .lut/.txt/.csv/任意扩展名
+             裸文本：3 列浮点按红最快、3 列整数按 3DL 蓝最快、1 列/多列 1D 曲线自动合成为 33³ 3D
+  编码       UTF-8 / UTF-8 BOM / UTF-16 / GBK；逗号、空格、制表符分隔均可
+  不支持     二进制 LUT（如 .look 二进制、.3dl 二进制）：请先在调色软件导出为文本 .cube
 
-【相机内导入时要知道的事】
-- 固件成功转成 GX3 后会从 SD 卡删除对应的 .CUB（所以你电脑上的原件仍保留，建议永久保存原件）。
-- 16个 LUTxx.GX3 槽满后，多余 .cube 仍留在 LUTS（并生成 .GXC 缓存），也能在卡上 LUT 列表里使用；卡上LUT总数上限80。
-- 首次导入多个大尺寸 LUT 可能需要等待；不要拔卡/关机。
-- 导入完列表没立刻更新：退出 NOVA 到拍摄界面等几秒，再重新进入 LUT 页。
-- 画面亮度/反差很怪：检查 Card LUT input base。V-Log L 素材选 V-Log L；普通 Rec.709 成片选 Camera style。
-- 删除：LUT 页右下角 Delete card LUTs，选中后按两次 SET（触摸按两次确认）。
+【为什么能「机身直接识别」】
+NOVA 固件只扫描 a:\LUTS\*.CUB，且文件名必须是 1-8 位大写字母/数字的 8.3 短名；
+.cube 内容必须是 LUT_3D_SIZE 2..65、红最快（先 R 再 G 再 B）、无 BOM、无 LUT_1D_SIZE。
+工具自动完成：格式解析 → 通道顺序转置 → 位深归一化 → 重采样 → 生成标准 3D .cube →
+写成 8.3 大写 .CUB → 把中文名写进 LUTS\NAMES.TXT。
+
+【表格里三列可以自己改】
+  卡上短名(1-8位A-Z0-9)       真实写进卡的文件名，可手改；留空或非法会拒绝导入。
+                              默认从原文件名取前 8 位大写字母数字，中文名自动变成 LUT / LUT01。
+  机身显示中文名(≤10汉字)     只在 NOVA 菜单里显示，写进 LUTS\NAMES.TXT。
+                              固件上限 31 字节 UTF-8，约 10 个汉字；超长自动截断。
+  输入基准                    自动：源文件名/TITLE 含 V-Log / V709 / VLG 时选 V-Log L，否则跟随机身；
+                              跟随机身：普通 Rec.709 / 机身照片风格素材用这个；
+                              V-Log L：拍 V-Log L 的素材用这个（TITLE 会写入 V-Log 标记）。
+  通道顺序按钮                默认「自动」；遇到非标准文件可强制切「红最快 / 蓝最快」重解析。
+
+【批量 / 无界面用法（可选）】
+  只检测不写卡：
+    powershell -NoProfile -STA -ExecutionPolicy Bypass -File "NOVA-LUT-importer.ps1" -NoGui -DryRun -SourceDir "D:\我的LUT"
+  批量写卡并指定中文名（别名文件为 UTF-8，每行「完整源文件路径=中文显示名」）：
+    powershell -NoProfile -STA -ExecutionPolicy Bypass -File "NOVA-LUT-importer.ps1" -NoGui -CardRoot "G:\" -SourceDir "D:\我的LUT" -AliasFile "D:\names.txt"
+  离线生成到文件夹（不碰 SD 卡，之后自己复制 LUTS 文件夹）：
+    ... -NoGui -ExportDir "D:\输出目录" -SourceDir "D:\我的LUT"
+
+【导入后相机里的操作】
+  1. 安全弹出 SD 卡，插回相机，开机进入 NOVA → LUT 页。
+  2. 右下角出现「Import card LUTs (数量)」时按 SET / 触摸。
+  3. 确认页提醒转换成功的 .CUB 会从卡上删除（电脑原件不受影响），按 SET 确认。
+  4. 等进度完成；若列表没刷新，退出 NOVA 到拍摄界面等几秒再进 LUT 页。
+  5. 选中 LUT 按 SET 应用，Fn1 调 Opacity 0-100%。
+  6. 若画面过平/过亮：检查该 LUT 的 Card LUT input base（V-Log L 素材选 V-Log L，普通成片选 Camera style）。
+
+【工具的安全细节】
+  - 不修改、不删除电脑上的原始 LUT 文件。
+  - 同名 .CUB 内容相同则跳过复制；内容不同才覆盖，并自动删除对应 .GXC 缓存，避免机身读到旧表。
+  - 已存在的 NAMES.TXT 中其它 LUT 的中文名会保留，只替换本次导入的短名映射。
+  - 写卡前必须选对 SD 卡根目录（能看到 NOVA13.BIN / DCIM 的那一层，不是 LUTS 文件夹里面）。
+  - 卡上总数上限 80（16 个 GX3 槽 + 64 个 .cube 共用池）；超出部分仍能读取但需注意容量。
 
 【常见问题】
-- 工具提示「一维/1D shaper LUT 不支持」：在调色软件里导出标准3D .cube（LUT_3D_SIZE 33/65等），不要导出1D shaper。
-- 工具提示不是 SD 卡根目录：选错层了，应选有 NOVA13.BIN 的根目录。
-- 相机提示没有 .cube：确认卡根确实有 LUTS\*.CUB；用本工具生成的文件名都是8.3大写，相机会识别。
-- 导入后列表里显示的是原文件名还是短文件名？正常情况下显示 NAMES.TXT 中的原名；若原名过长会截到约30字节以内。
-- 如果不需要工具：也可手动把 .cube 改成 ≤8位大写字母数字 .CUB 后放入 G:\LUTS\，相机内 Import card LUTs 同样可用。
-
-本工具只做电脑端准备（校验/重命名/复制/别名）。固件端转换仍由相机内的 Import card LUTs 完成。
+  Q：提示「二进制文件（含 NUL 字节）」？
+     这是二进制 LUT，先在 DaVinci Resolve / Lightroom / Photoshop 导出为文本 .cube 3D LUT。
+  Q：提示「1D LUT 不支持」？
+     纯 1D 曲线本工具会自动合成为 33³ 3D；若提示不支持，说明文件里同时有无法解析的头部，导出为标准 3D .cube 即可。
+  Q：转换后颜色不对（红蓝似乎反了）？
+     点「通道顺序」切到另一种顺序重新解析后再写卡，或检查源 LUT 是否为非标准导出。
+  Q：改了中文名，机身还是显示旧名字？
+     确认 NAMES.TXT 在 LUTS 目录且已按 UTF-8 保存；改完名后无需重新转换，重启相机即可。
+  Q：导入后画面亮度/反差很怪？
+     检查 Card LUT input base：V-Log L 素材选 V-Log L，普通 Rec.709 选 Camera style。
