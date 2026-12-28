@@ -5,7 +5,7 @@
 只做三件事，全部中文提示：
   1. 体检：校验安装包、找松下官方固件、找 SD 卡、查 USB 服务连接
   2. 启动中文版 NOVA Installer
-  3. 装完后把本仓库最新发布包（当前 v4.93）卡内文件安全写入 SD 卡并逐个校验 SHA-256
+  3. 装完后把本仓库最新发布包（当前 v4.97）卡内文件安全写入 SD 卡并逐个校验 SHA-256
 
 不联网、不下载任何程序、不自动刷机身、不删用户照片和 NOVA.CFG。
 """
@@ -35,7 +35,7 @@ CARD_PKG = BASE / "NOVA-1.1.1.zip"
 SUMS_FILE = BASE / "SHA256SUMS-nova-zh-cn-1.1.1"
 # 仓库仅保留最新发布包
 CARD_SOURCES = [
-    ("v4.93", REPO / "v4.93-发布包" / "卡内文件"),
+    ("v4.97", REPO / "v4.97-发布包" / "卡内文件"),
 ]
 CARD_VERSION, CARD_SRC = next(
     ((v, p) for v, p in CARD_SOURCES if p.is_dir()), ("未找到", None)
@@ -298,7 +298,8 @@ def menu_write_card() -> None:
     sums.update(parse_sha256sums(CARD_SRC / "SHA256SUMS.txt"))
     files = sorted(p for p in CARD_SRC.iterdir() if p.is_file() and p.name not in KEEP_FILES)
     print(f"  待写入：{len(files)} 个文件（跳过 NOVA.CFG / NOVA.RUN，保留你的个人设置）")
-    if CARD_VERSION in ("v4.92", "v4.93"):
+    _ver = re.search(r"(\d+)\.(\d+)", CARD_VERSION)
+    if _ver and tuple(int(x) for x in _ver.groups()) >= (4, 92):
         print(f"  注意：{CARD_VERSION} 仅支持机身固件 v1.3，不再携带 NOVA12.BIN；")
         print("        卡根残留的旧 NOVA12.BIN 会自动移入备份目录。")
     print("  你的照片、视频、LUTS 文件夹不会被删除或覆盖。")

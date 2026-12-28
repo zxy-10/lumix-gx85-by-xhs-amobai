@@ -1,12 +1,12 @@
 # NOVA Chinese Custom Firmware · Panasonic Lumix GX85 / GX80
 
-This repository is the **Chinese custom fork** of the open-source project **[NOVA](https://github.com/frxncyyy/nova)** (**the original English release**, latest **v1.0.0 / 2026-12-02**, referred to below as "upstream original"). It is neither the upstream firmware itself nor a plain translation: on top of the upstream SD-card payload it rebuilds the Chinese/English UI, drops the S9 menu and camera-menu theming, replaces the built-in LUT library and card-root LUT slots, and adds self-developed features such as authentic film grain/halation, Thumb-2 acceleration, a 53-slot table cache with whole-page warm-up, 15-axis LCD calibration, and separate four-level NR/sharpness for stills and video. **Only release: v4.93 (2026-12-28, b527 line, camera firmware v1.3 only)**; all older releases and historical baseline files have been removed.
+This repository is the **Chinese custom fork** of the open-source project **[NOVA](https://github.com/frxncyyy/nova)** (**the original English release**, latest **v1.0.0 / 2026-12-02**, referred to below as "upstream original"). It is neither the upstream firmware itself nor a plain translation: on top of the upstream SD-card payload it rebuilds the Chinese/English UI, drops the S9 menu and camera-menu theming, replaces the built-in LUT library and card-root LUT slots, and adds self-developed features such as authentic film grain/halation, Thumb-2 acceleration, a 53-slot table cache with whole-page warm-up, 15-axis LCD calibration, and separate four-level NR/sharpness for stills and video. **Only release: v4.97 (2026-12-29, b527 line, camera firmware v1.3 only)**; all older releases and historical baseline files have been removed.
 
-> **v4.93 key change**: both Photo Style toggles (Cinelike D/V, L.Monochrome D) are now always on and removed from the Photo menu (1/10 → 1/8). Accumulates v4.74–v4.93, **camera firmware v1.3 only, no `NOVA12.BIN`**, 21 card files. See `v4.93-发布包/` and `NOVA-b527-v4.93-发布包-20261228.zip`. The detailed upstream comparison, smoothness benchmarks and UI previews below use **v4.73** as the historical comparison baseline (v4.93 builds on top, see "Latest release (v4.93)").
+> **v4.97 key change**: the "Update firmware" page drops its QR code and shows the repository URL `https://github.com/zxy-10/lumix-gx85-by-xhs-amobai` full-width; v4.96 trims the Live LUT "Import guide" to 6 lines; v4.95 rewrites it in plain-language steps; v4.94 adds the guide button and switches dialogs to `.CUB`; v4.93 makes both Photo Style toggles always on and removes them from the Photo menu (1/10 → 1/8). Accumulates v4.74–v4.97, **camera firmware v1.3 only, no `NOVA12.BIN`**, 21 card files. See `v4.97-发布包/` and `NOVA-b527-v4.97-发布包-20261229.zip`. The detailed upstream comparison, smoothness benchmarks and UI previews below use **v4.73** as the historical comparison baseline (v4.97 builds on top, see "Latest release (v4.97)").
 
 > All comparisons below refer to upstream `frxncyyy/nova` **`NOVA 1.0.0`** SD-card package `NOVA-1.0.0.zip` (1,267,168 B, SHA-256 `844a89cff973cfb0728ef96784239b20aaf9ec9bffdf9740c5217d0f8461cc8c`, build date 2026-12-02T14:54:23Z, loader API level 1). This fork shares **loader API level 1** with upstream; v4.73 and earlier support camera firmware 1.2 / 1.3, while **v4.92 is v1.3 only**. Card file sets and memory layouts differ — **do not mix files between them**.
 
-This is a **fully open-source repository**: ready-to-copy card files (`v4.93-发布包/卡内文件/`), complete v4.93 source and toolchain (`v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip`, with `src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`), per-version research reports and UI previews (`v4.93-发布包/研究报告/`, `预览/`), Chinese installer source (`机身固件安装程序/源码/`), plus full Chinese/English documentation and SHA-1 / SHA-256 manifests.
+This is a **fully open-source repository**: ready-to-copy card files (`v4.97-发布包/卡内文件/`), complete v4.97 source and toolchain (`v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip`, with `src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`), per-version research reports and UI previews (`v4.97-发布包/研究报告/`, `预览/`), Chinese installer source (`机身固件安装程序/源码/`), plus full Chinese/English documentation and SHA-1 / SHA-256 manifests.
 
 > Included: the NOVA SD-card payload, Chinese language pack, all self-developed source/tools, plus the **Chinese-localized body firmware installer** integrated from `EDTmagiclab/nova-zh-cn` v1.1.1 (`机身固件安装程序/`, with a one-click Chinese helper and full installer source). Still NOT included: the 1080p USB Webcam app and decrypted Panasonic firmware images. A stock camera needs the one-time body preparation; afterwards updates are card-root file replacement.
 
@@ -22,7 +22,7 @@ This is a **fully open-source repository**: ready-to-copy card files (`v4.93-发
 | Release date | 2026-12-02 (v1.0.0, only formal release) | b527 baseline 2026-12-19 → v4.61…v4.73; latest v4.73 on 2026-12-26 |
 | Camera / firmware | DMC-GX80 / GX85 / GX7 Mark II; Panasonic firmware **1.2 / 1.3**; loader API level **1** | Lumix GX80 / GX85; Panasonic firmware **1.2 / 1.3**; loader API level **1** (identical) |
 | Verification status | Author fully tested firmware 1.2 and 1.3 on their own GX80 (region EG), including installers, Remove NOVA, all features and USB Webcam; **macOS builds untested on a Mac** | b527 baseline rebuilt for ARM byte-identically with on-camera telemetry; v4.70/4.72/4.73 verified mainly with Unicorn and PC emulator byte-for-byte comparisons; **real-camera switching latency not systematically measured yet**; LCD calibration hardware writes not calibrated item by item on a real unit |
-| Distribution | `NOVA-1.0.0.zip` (1,267,168 B, 9 card files) + cross-platform Installer (Win/macOS/Linux) + standalone `NOVA Webcam` app (GPL-2.0) + `NOVA-MANIFEST.json` | `NOVA-b527-v4.93-发布包-20261228.zip` (8,021,061 B, 63 entries, 21 card files) + extracted `v4.93-发布包/` + all self-developed source, build and reverse-engineering tools, research reports, previews, SHA-1/SHA-256 manifests + Chinese-localized body installer; **no Remove NOVA or Webcam app** |
+| Distribution | `NOVA-1.0.0.zip` (1,267,168 B, 9 card files) + cross-platform Installer (Win/macOS/Linux) + standalone `NOVA Webcam` app (GPL-2.0) + `NOVA-MANIFEST.json` | `NOVA-b527-v4.97-发布包-20261229.zip` (8,248,154 B, 63 entries, 21 card files) + extracted `v4.97-发布包/` + all self-developed source, build and reverse-engineering tools, research reports, previews, SHA-1/SHA-256 manifests + Chinese-localized body installer; **no Remove NOVA or Webcam app** |
 | License | NOVA & Installer: MIT + Commons Clause (no selling); Webcam: GPL-2.0 | Inherits MIT + Commons Clause; all self-developed source, tools, language pack and documentation open here; third-party fonts/film sources/LUTs keep their own licences |
 | First-time patch / updates | One-time Installer; updates replace card-root files while keeping `NOVA.CFG` and `LUTS/` | Same one-time upstream Installer; updates replace this fork's card-root files, **firmware and `NOVAZH2.BIN` must be updated together**, keep your own `NOVA.CFG` |
 
@@ -128,35 +128,35 @@ This is a **fully open-source repository**: ready-to-copy card files (`v4.93-发
 
 ## UI previews (menus & live Peek views)
 
-The 8 images below live in `v4.93-发布包/预览/`. They are the release package's own UI previews rendered by the PC simulator (byte-identical to the corresponding version's UI), showing the Chinese menus and live Peek views.
+The 8 images below live in `v4.97-发布包/预览/`. They are the release package's own UI previews rendered by the PC simulator (byte-identical to the corresponding version's UI), showing the Chinese menus and live Peek views.
 
 ### Live Peek views (v4.73: 53-slot cache + whole-page warm-up)
 
 | Live LUT · Peek view | Colour film · Peek view |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-LUT%E9%A2%84%E8%A7%88.png" width="360"><br>`5/15`, Chinese LUT names (Film / GuZao / Leica / Movie / QingTian / FujiCC …); 10 fast toggles after warm-up = 0 SD misses | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-%E8%83%B6%E7%89%87%E9%A2%84%E8%A7%88.png" width="360"><br>`1/26` colour-film group (Ektar 100 / Elite Color 200 / Gold 200 …); 20× b2 and 25× b1 toggles all CB-HIT after warm-up |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-LUT%E9%A2%84%E8%A7%88.png" width="360"><br>`5/15`, Chinese LUT names (Film / GuZao / Leica / Movie / QingTian / FujiCC …); 10 fast toggles after warm-up = 0 SD misses | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-%E8%83%B6%E7%89%87%E9%A2%84%E8%A7%88.png" width="360"><br>`1/26` colour-film group (Ektar 100 / Elite Color 200 / Gold 200 …); 20× b2 and 25× b1 toggles all CB-HIT after warm-up |
 
 ### Real-Time LUT menu & home screen (v4.69)
 
 | Real-Time LUT full page | Home screen · Kodak 5207 LUT active |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E5%9B%9E%E5%BD%92%E5%AF%B9%E6%AF%94.png" width="360"><br>Opacity 100%, Chinese card-LUT names, V-Log to 709 / V-Log L V-Gamut / V-Log L lift, card-LUT management on the right | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E6%9F%AF%E8%BE%BE5207-%E7%94%9F%E6%95%88.png" width="360"><br>Portra 400 film + Kodak 5207 Real-Time LUT active, top bar shows the current combination |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E5%9B%9E%E5%BD%92%E5%AF%B9%E6%AF%94.png" width="360"><br>Opacity 100%, Chinese card-LUT names, V-Log to 709 / V-Log L V-Gamut / V-Log L lift, card-LUT management on the right | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E6%9F%AF%E8%BE%BE5207-%E7%94%9F%E6%95%88.png" width="360"><br>Portra 400 film + Kodak 5207 Real-Time LUT active, top bar shows the current combination |
 
 ### Fine-tune page: grain layout, greying & cursor skip (v4.63 / v4.64 / v4.66)
 
 | v4.63 three-step comparison (760×1732) | v4.64 three-step comparison (760×1732) |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.63-%E9%A2%97%E7%B2%92%E5%B8%83%E5%B1%80%E8%BF%98%E5%8E%9F%2B%E5%85%B3%E9%97%AD%E7%81%B0%E5%8C%96-%E9%A2%84%E8%A7%88.png" width="300"><br>① Grain strength / Colour grain / Grain tone layout restored; ② dependent rows greyed when strength is Off; ③ greyed rows scroll past on ↓ | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.64-%E7%81%B0%E8%89%B2%E8%A1%8C%E5%85%89%E6%A0%87%E8%B7%B3%E8%BF%87-%E9%A2%84%E8%A7%88.png" width="300"><br>Cursor skips disabled grey rows: with grain Off it jumps from Colour grain past Grain tone to Date stamp, and likewise upward |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.63-%E9%A2%97%E7%B2%92%E5%B8%83%E5%B1%80%E8%BF%98%E5%8E%9F%2B%E5%85%B3%E9%97%AD%E7%81%B0%E5%8C%96-%E9%A2%84%E8%A7%88.png" width="300"><br>① Grain strength / Colour grain / Grain tone layout restored; ② dependent rows greyed when strength is Off; ③ greyed rows scroll past on ↓ | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.64-%E7%81%B0%E8%89%B2%E8%A1%8C%E5%85%89%E6%A0%87%E8%B7%B3%E8%BF%87-%E9%A2%84%E8%A7%88.png" width="300"><br>Cursor skips disabled grey rows: with grain Off it jumps from Colour grain past Grain tone to Date stamp, and likewise upward |
 
 | v4.66 grain strength Off | v4.66 grain On |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E5%BC%BA%E5%BA%A6%E5%85%B3%E7%81%B0%E5%8C%96%E8%B7%B3%E8%BF%87.png" width="360"><br>Greyed rows + cursor skip active; right-hand preview shows the seven-segment date stamp | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E9%A2%97%E7%B2%92%E5%BC%80.png" width="360"><br>Grain Low, Colour grain On, Grain tone Positive, with the positive-tone help card on the right |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E5%BC%BA%E5%BA%A6%E5%85%B3%E7%81%B0%E5%8C%96%E8%B7%B3%E8%BF%87.png" width="360"><br>Greyed rows + cursor skip active; right-hand preview shows the seven-segment date stamp | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E9%A2%97%E7%B2%92%E5%BC%80.png" width="360"><br>Grain Low, Colour grain On, Grain tone Positive, with the positive-tone help card on the right |
 
 ---
 
-## Explicit four-level sharpness (compiled into v4.93)
+## Explicit four-level sharpness (compiled into v4.97)
 
-The sharpness menu in v4.93 has **four explicit levels from weakest to strongest**, so weakest / default / strongest are unambiguous (the old `Default / Low / Medium / Max` was misleading: Default was "unchanged", not weakest, and Low was already body +3). The vague `Low / Medium` steps are dropped. Both Photo (Enhance detail / sharpness) and Video (Enhance detail / sharpness) share the same choices:
+The sharpness menu in v4.97 has **four explicit levels from weakest to strongest**, so weakest / default / strongest are unambiguous (the old `Default / Low / Medium / Max` was misleading: Default was "unchanged", not weakest, and Low was already body +3). The vague `Low / Medium` steps are dropped. Both Photo (Enhance detail / sharpness) and Video (Enhance detail / sharpness) share the same choices:
 
 | Level (weak → strong) | UI label | `MG_IMG_SHARP` gain written | Equivalent body sharpness |
 | --- | --- | --- | --- |
@@ -167,59 +167,59 @@ The sharpness menu in v4.93 has **four explicit levels from weakest to strongest
 
 - **CFG & migration**: `cfg.texture` / `cfg.still_sharp` encode 0..3 and `img_ver` is bumped 1→2. Existing `NOVA.CFG` files (`img_ver=1` or no key) migrate once (old 0 Default / 1 Low → new 1 Default with no forced sharpening; old 2 Medium(+5) → new 2 Strong(+5); old 3 Max(255) → new 3 Max(255)), so existing gains are preserved; fresh installs default to 1 (body untouched) and do not trigger an engine override.
 - **What it does to a photo**: `feat_ip_edit` writes four detail-gain registers (`MG_IMG_SHARP`) every frame (128 = body 0, -5..+5 = 52..228), raising or lowering edge contrast and detail strength in the JPEG/live-view pipeline. Higher gain sharpens texture but also amplifies high-ISO noise and the sensor grain NOVA's grain effect deliberately reveals with low NR + high detail gain; **RAW bypasses these registers completely**, and NR remains on its separate four-level `NR 0 / NR 4 (default) / NR 8 / NR 12` control. Pick **Weakest** or **Default** for high ISO / astrophotography.
-- **Packaging state**: touches `src/pages.c`, `src/feat.c`, `src/feat.h`, `src/monograin.c`, `src/monograin.h`, `cn/lang/zh.txt`; compiled into `v4.93-发布包/卡内文件/NOVA13.BIN`, with full source in the v4.93 source archive.
+- **Packaging state**: touches `src/pages.c`, `src/feat.c`, `src/feat.h`, `src/monograin.c`, `src/monograin.h`, `cn/lang/zh.txt`; compiled into `v4.97-发布包/卡内文件/NOVA13.BIN`, with full source in the v4.97 source archive.
 
 ---
 
-## Latest release (v4.93 · 2026-12-28)
+## Latest release (v4.97 · 2026-12-29)
 
-Complete directory: `v4.93-发布包/` (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/`, `校验/`, `源码/`, `研究报告/`, `预览/`); original archive: `NOVA-b527-v4.93-发布包-20261228.zip` (8,021,061 B, SHA-256 `b145b0dfea285a1d78f2802421b125d1b8bd346846bcd65a273ae1fa9b26e7ff`). All 62 entries in `校验/发布包-SHA256.txt` and the 10 card-root checksums pass.
+Complete directory: `v4.97-发布包/` (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/`, `校验/`, `源码/`, `研究报告/`, `预览/`); original archive: `NOVA-b527-v4.97-发布包-20261229.zip` (8,248,154 B, SHA-256 `1e52b9036e38c02ce018a26e2cf374c00f90efadbdfd21450961659021487917`). All 79 entries in `校验/发布包-SHA256.txt` and the 10 card-root checksums pass.
 
 **Scope**: LUMIX GX80 / GX85 / GX7 Mark II with camera firmware **v1.3 only**; `NOVA12.BIN` retired; **21 card files**, excluding `NOVA.CFG` / `NOVA.RUN`.
 
-- Main payload: `卡内文件/NOVA13.BIN` 583,012 B, SHA-1 `0276f4dc935e532344757bd9fd28311d5cbac488`, SHA-256 `886700043ce924ed24ccbf2cfbeb056d7ad792f7a7c693818b64175580c5240c`
-- Data packs: `NOVAZH2.BIN` 270,668 B, `NOVALUTS.BIN` 159,272 B, `NOVALUTS.IDX` 1,448 B (identical to v4.92)
-- Full source: `v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip` (main `aa15e85` snapshot)
-- UI before/after: `v4.93-发布包/预览/v4.93-photo-page-before-v4.92.png` → `v4.93-photo-page-after-v4.93.png` (Photo page 1/10 with two toggles → 1/8 starting at Photo Details)
+- Main payload: `卡内文件/NOVA13.BIN` 576,772 B, SHA-1 `4b62384ad0c28e9b462ac5c6d380061083298fef`, SHA-256 `e0f3332d371269ee83e2721de4fe5ca958d93db0bf02c67cff03bc08599e563a`
+- Chinese pack: `NOVAZH2.BIN` 270,774 B (SHA-1 `c8fea77bbe9bc42aff0c05e3b9cc4c214d90a002`, 788 strings / 605 chars); `NOVALUTS.BIN`, `NOVALUTS.IDX`, `GX80LDR.BIN` and the other card files match v4.93
+- Full source: `v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip` (main `75edec9` snapshot)
+- UI previews: `v4.97-发布包/预览/v4.97-update-page-github.png` (GitHub update page), `v4.97-import-guide-6-lines.png` (6-line import guide), `v4.97-update-page-github-light.png` (DD20 light theme)
 
-### What changed in v4.93
+### What changed in v4.94–v4.97
 
-The Photo page previously had two toggles under "Photo Style": `Cinelike D / V in Photo Style` (adds hidden Photo Styles 8/9 to the camera's own menu) and `L.Monochrome D in Photo Style` (swaps the L.Monochrome row for Panasonic's L.Monochrome D curve). v4.93 makes **both always on and removes both rows plus the section header**; the Photo page shrinks from 1/10 to 1/8.
+- **v4.97 (QR removed from update page)**: drops the 360×360 QR drawing and `src/update_qr.h` (18,302 B / 295 lines); the page now shows full-width `GITHUB / Firmware updates / https://github.com/zxy-10/lumix-gx85-by-xhs-amobai / NOVA Chinese firmware`, and removes 6 Xiaohongshu QR translation strings. Firmware is 6,928 B smaller than v4.96 (5 files, +16/−338); the menu help text now points to the GitHub repository. The page only displays a link; it does not flash anything.
+- **v4.96 (6-line import guide)**: drops the "3D LUT = color filter" line from the Live LUT top-bar "Import guide" (6 lines with wider spacing); also fixes the user's card files `Blue night.CUB` → `BLUENITE.CUB` and full-width `＝` → `=` in `NAMES.TXT`.
+- **v4.95 (beginner-friendly guide)**: rewrites the guide as 7 plain steps (copy `.CUB` to `LUTS`, 1–8 ASCII chars, not `.cube`, tap Import → Yes, back up the source `.CUB`, add `CP200=中文名` in `NAMES.TXT`, left side is the LUT name not the slot number) and removes the hardware 9×9×9 technical tip from the converter page.
+- **v4.94 (guide button + `.CUB` dialogs)**: adds the top-bar "Import guide" button on the Live LUT page and standardizes confirmation / empty-list / converter / help text on `.CUB`; restores the missing "GoldAutumn" glyph in the Chinese pack.
+- **v4.93 (Photo Style always on)**: both Photo Style toggles (Cinelike D/V, L.Monochrome D) become always on and are removed from the Photo menu (1/10 → 1/8); old `cinelike=0` / `lmonod=0` keys in `NOVA.CFG` are ignored.
 
-- Implementation: `src/pages.c` drops both rows, the empty section and `native_changed()` (only used by Cinelike); `src/feat.c` removes `X(lmonod,0,1)` / `X(cinelike,0,1)` from `CFG_ITEMS` and sets `cfg.cinelike=1`, `cfg.lmonod=1` in `feat_defaults()`; `src/preset_cfg.h` drops both old lines (3 files, +15/−10). Neither feature's image effect changed.
-- Legacy config: old `cinelike=0` / `lmonod=0` keys in `NOVA.CFG` are ignored as unknown, so both stay on; the next save writes 118 lines instead of 120. `Reset NOVA settings` also yields 1/1.
-- Activation: Cinelike calls `p_cinelike(1)+pstyle_names_enable(1)` in `feat_apply_native()` at boot; L.Monochrome D keeps the existing `fine_active()` / `!lrec` gate (film or Live LUT active; the shipped config has a Live LUT active).
+### v4.97 install, verification & caveats
 
-### v4.93 install, verification & caveats
+1. **From v4.95 / v4.96**: overwrite `NOVA13.BIN` + `NOVAZH2.BIN` + `SHA1SUMS.TXT` + `SHA256SUMS.txt` (4 files); `NOVAZH.BIN` is not shipped.
+2. **From v4.94 or earlier**: run `机身固件安装程序/一键开始.bat` option 3, or copy all 21 files from `v4.97-发布包/卡内文件/` to the card root; **move any leftover `NOVA12.BIN` to backup**. Keep `NOVA.CFG`, `NOVA.RUN` and `LUTS/`.
+3. **Gates**: `verify_v13.py` PASS; `_end 0x900504`, free 41,724 B, **gcap 15,232 B ≥ 8,192**, `far_end 0x7ffc40`; host 22/22 ×2 runs deterministic; mkv13 626/0 unresolved.
+4. **Limits**: v4.91–v4.97 **not tested on a real camera yet** (host simulation, gates and card-write verification only); 4K30 125M in-camera playback unconfirmed; do not try 4K150/200; two P2 issues remain. Pre-write bug check found no blocker. Legacy `emu.py` still has two interaction steps referencing removed menu labels (not updated/run this round).
+5. **Rollback**: with the camera off and battery removed, overwrite `NOVA13.BIN` + both checksum lists with your pre-upgrade backups. Full details in `v4.97-发布包/安装说明.txt` and `发布说明.txt`.
 
-1. **From v4.92 / v4.91 / v4.90**: overwrite only `NOVA13.BIN` + `SHA1SUMS.TXT` + `SHA256SUMS.txt`.
-2. **From v4.73 or earlier**: run `机身固件安装程序/一键开始.bat` option 3, or copy all 21 files from `v4.93-发布包/卡内文件/` to the card root; **move any leftover `NOVA12.BIN` to backup**. Keep `NOVA.CFG`, `NOVA.RUN` and `LUTS/`.
-3. **Gates**: `verify_v13.py` PASS; `_end 0x901d44`, free 35,516 B, **gcap 9,152 B ≥ 8,192 (+960 B over v4.92, headroom restored)**, `far_end 0x7ffc40`; host 22/22 ×2 runs deterministic; mkv13 626/0 unresolved.
-4. **Limits**: v4.91–v4.93 **not tested on a real camera yet**; 4K30 125M in-camera playback unconfirmed; do not try 4K150/200; two P2 issues remain. Legacy `emu.py` still has two interaction steps referencing removed menu labels (not updated/run this round).
-5. **Rollback**: with the camera off and battery removed, overwrite `NOVA13.BIN` + both checksum lists with your pre-upgrade backups. Full details in `v4.93-发布包/安装说明.txt` and `发布说明.txt`.
-
-## Repository layout (v4.93 release + Chinese installer + social assets)
+## Repository layout (v4.97 release + Chinese installer + social assets)
 
 | Path | Description |
 | --- | --- |
-| `v4.93-发布包/` | **Only v4.93 complete package** (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/` 21 items, `校验/`, `源码/`, `研究报告/` 20 reports, `预览/` 15 PNGs) |
-| `NOVA-b527-v4.93-发布包-20261228.zip` | v4.93 original archive (8,021,061 B, SHA-256 `b145b0df…e7ff`) |
+| `v4.97-发布包/` | **Only v4.97 complete package** (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/` 21 items, `校验/`, `源码/`, `研究报告/` 26 reports, `预览/` 26 PNGs) |
+| `NOVA-b527-v4.97-发布包-20261229.zip` | v4.97 original archive (8,248,154 B, SHA-256 `1e52b903…8717`) |
 | `机身固件安装程序/` | **Chinese-localized body firmware installer (NOVA Installer 1.1.1, Windows x64)**: beginner entry `一键开始.bat` + `xiaobai_helper.py` + `小白操作指南.md`, `NOVA-Installer-1.1.1-windows-x64.zip`, bundled `NOVA-1.1.1.zip`, upstream checksums, `源码/` (Python engine with `i18n_zh.py`, Avalonia GUI, release scripts, docs) and `README-中文整合说明.md`; one-time body preparation only |
 | `NOVA-LUT一键导入工具/` | **Any-format LUT → custom Chinese-name SD-card importer (v2, zero-dependency Windows)**: `NOVA-LUT一键导入.bat` + `NOVA-LUT-importer.ps1` + `使用说明.txt`; content-sniffs `.cube`/`.3dl`/`.spi3d`/`.csp`/`.mga`/`.m3d`/1D/bare text, transposes and normalizes into standard 8.3 `.CUB` files, lets you edit the short name, Chinese display alias and input base in a table, and writes `LUTS\NAMES.TXT` |
 | `社交平台发布-NOVA全套安装教程.txt` | **Ready-to-publish plain-text short post** (Chinese, 989 chars); the full install flow is carried by image sheets |
-| `配图/` | 8 social-post image sheets: 4 install-flow sheets (`NOVA-v4.92-安装流程-1准备与红线.png` ~ `-4写卡与日常.png`) + 4 UI preview sheets (`NOVA-v4.92-界面四合一.png`, `NOVA-v4.92-LUT与菜单细节.png`, `NOVA-v4.92-修复前后对比.png`, `NOVA-v4.92-颗粒菜单三步对照.png`, composed from historical preview originals) |
+| `配图/` | 8 social-post image sheets: 4 install-flow sheets (`NOVA-v4.97-安装流程-1准备与红线.png` ~ `-4写卡与日常.png`) + 4 UI preview sheets (`NOVA-v4.97-界面四合一.png`, `NOVA-v4.97-LUT与菜单细节.png`, `NOVA-v4.97-修复前后对比.png`, `NOVA-v4.97-颗粒菜单三步对照.png`, composed from historical preview originals) |
 | `MANIFEST-GITHUB-SHA256.txt` | Repository-wide SHA-256 manifest |
 
 ## Install (camera already running NOVA)
 
-For the latest **v4.93 (v1.3 only)** follow "v4.93 install, verification & caveats" above or `v4.93-发布包/安装说明.txt`. On Windows, double-click `机身固件安装程序/一键开始.bat` option 3 to copy and verify all 21 files and back up any leftover `NOVA12.BIN`.
+For the latest **v4.97 (v1.3 only)** follow "v4.97 install, verification & caveats" above or `v4.97-发布包/安装说明.txt`. On Windows, double-click `机身固件安装程序/一键开始.bat` option 3 to copy and verify all 21 files and back up any leftover `NOVA12.BIN`.
 
-**First-time install on a stock camera (Chinese body installer)**: this repository now bundles the ready-made Chinese-localized NOVA Installer v1.1.1 from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) under `机身固件安装程序/` (Windows x64 GUI, Python engine, full installer source and Chinese translation table). It prepares the body over USB once (accepts NOVA-signed firmware + boots `GX80LDR.BIN` from the card), supports GX80/GX85/GX7 Mark II on firmware 1.2 / 1.3 in any region, and offers **Remove NOVA** to restore stock firmware. **After running it, overwrite the SD card root with all 21 files from `v4.93-发布包/卡内文件/`** — the installer embeds upstream 1.1.1, not this v4.93 fork. Beginners: just double-click `机身固件安装程序/一键开始.bat` (auto-extracts, pre-flight checks, launches the installer, then writes and verifies v4.93 to the card — all in Chinese, zero dependencies). See `机身固件安装程序/小白操作指南.md` for the step-by-step beginner guide and `README-中文整合说明.md` / `机身固件安装程序/源码/docs/installation-first-time.md` for details.
+**First-time install on a stock camera (Chinese body installer)**: this repository now bundles the ready-made Chinese-localized NOVA Installer v1.1.1 from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) under `机身固件安装程序/` (Windows x64 GUI, Python engine, full installer source and Chinese translation table). It prepares the body over USB once (accepts NOVA-signed firmware + boots `GX80LDR.BIN` from the card), supports GX80/GX85/GX7 Mark II on firmware 1.2 / 1.3 in any region, and offers **Remove NOVA** to restore stock firmware. **After running it, overwrite the SD card root with all 21 files from `v4.97-发布包/卡内文件/`** — the installer embeds upstream 1.1.1, not this v4.97 fork. Beginners: just double-click `机身固件安装程序/一键开始.bat` (auto-extracts, pre-flight checks, launches the installer, then writes and verifies v4.97 to the card — all in Chinese, zero dependencies). See `机身固件安装程序/小白操作指南.md` for the step-by-step beginner guide and `README-中文整合说明.md` / `机身固件安装程序/源码/docs/installation-first-time.md` for details.
 
 ## Verification
 
-- **v4.93**: `verify_v13.py` PASS; free 35,516 B; gcap 9,152 B (+960 B over v4.92); host 22/22 ×2 deterministic; mkv13 626/0 unresolved; 62 package checksums and 10 card checksums pass. **Not tested on a real camera yet.**
-- Commands: `sha256sum -c MANIFEST-GITHUB-SHA256.txt`; inside `v4.93-发布包/`: `sha256sum -c 校验/发布包-SHA256.txt`; inside a card root: `sha1sum -c SHA1SUMS.TXT` and `sha256sum -c SHA256SUMS.txt`.
+- **v4.97**: `verify_v13.py` PASS; free 41,724 B; gcap 15,232 B; host 22/22 ×2 deterministic; mkv13 626/0 unresolved; 79 package checksums and 10 card checksums pass. **Not tested on a real camera yet.**
+- Commands: `sha256sum -c MANIFEST-GITHUB-SHA256.txt`; inside `v4.97-发布包/`: `sha256sum -c 校验/发布包-SHA256.txt`; inside a card root: `sha1sum -c SHA1SUMS.TXT` and `sha256sum -c SHA256SUMS.txt`.
 - Excluded: `out/`, `tools/port13/cache`, `__pycache__`, personal photos and decrypted firmware.
 
 ## Known limits & rollback
@@ -232,4 +232,4 @@ For the latest **v4.93 (v1.3 only)** follow "v4.93 install, verification & cavea
 
 ## Open-source scope & license
 
-All source and tools are open: `v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip` (main `aa15e85`, including `src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`, `emu.py`, `build.sh`), `机身固件安装程序/源码/` (Chinese Installer engine, `i18n_zh.py`, Avalonia GUI, `tools-release/`), `机身固件安装程序/xiaobai_helper.py` (one-click Chinese helper) and `NOVA-LUT一键导入工具/`. All v4.93 research reports, UI previews, install/release notes, SHA-1 / SHA-256 manifests and the repository-wide `MANIFEST-GITHUB-SHA256.txt` are public. This repository is a Chinese custom fork of the original English [NOVA](https://github.com/frxncyyy/nova) (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause); the Chinese-localized body installer is integrated from [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 (same licence; attribution and third-party notices preserved in `机身固件安装程序/源码/LICENSE` and the installer's `THIRD-PARTY-NOTICES.txt`). The NOVA Webcam app and decrypted Panasonic firmware are not included here; obtain them from upstream / Panasonic support. See the corresponding licence files inside `v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip` and `机身固件安装程序/源码/LICENSE`, plus third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.
+All source and tools are open: `v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip` (main `75edec9`, including `src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`, `emu.py`, `build.sh`), `机身固件安装程序/源码/` (Chinese Installer engine, `i18n_zh.py`, Avalonia GUI, `tools-release/`), `机身固件安装程序/xiaobai_helper.py` (one-click Chinese helper) and `NOVA-LUT一键导入工具/`. All v4.97 research reports, UI previews, install/release notes, SHA-1 / SHA-256 manifests and the repository-wide `MANIFEST-GITHUB-SHA256.txt` are public. This repository is a Chinese custom fork of the original English [NOVA](https://github.com/frxncyyy/nova) (Copyright (c) 2026 frxncyyy and the NOVA contributors, MIT + Commons Clause); the Chinese-localized body installer is integrated from [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 (same licence; attribution and third-party notices preserved in `机身固件安装程序/源码/LICENSE` and the installer's `THIRD-PARTY-NOTICES.txt`). The NOVA Webcam app and decrypted Panasonic firmware are not included here; obtain them from upstream / Panasonic support. See the corresponding licence files inside `v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip` and `机身固件安装程序/源码/LICENSE`, plus third-party `LICENSE.txt` / `OFL.txt` / `SOURCES.txt` files in the source trees.

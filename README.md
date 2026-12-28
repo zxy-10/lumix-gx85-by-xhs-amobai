@@ -1,12 +1,12 @@
 # NOVA 中文定制固件 · 松下 Lumix GX85 / GX80
 
-本仓库是开源项目 **[NOVA](https://github.com/frxncyyy/nova)**（**最原版英文版**，最新发布 **v1.0.0 / 2026-12-02**，下文称「上游原版」）的**中文定制分支**。它不是原版本身，也不只是翻译汉化：在上游 SD 卡载荷基础上重建了中文/英文界面、精简了 S9 菜单与相机菜单主题、替换了内置 LUT 库与卡根 LUT 槽位，并新增真实胶片颗粒/光晕、Thumb-2 加速、53 槽表缓存与整页预热、15 轴屏显校色、双套四挡降噪/锐度等自研功能。**当前唯一发布：v4.93（2026-12-28，b527 线，机身固件 v1.3 only）**；旧版本与历史基准残留已全部清理，仅保留 v4.93。
+本仓库是开源项目 **[NOVA](https://github.com/frxncyyy/nova)**（**最原版英文版**，最新发布 **v1.0.0 / 2026-12-02**，下文称「上游原版」）的**中文定制分支**。它不是原版本身，也不只是翻译汉化：在上游 SD 卡载荷基础上重建了中文/英文界面、精简了 S9 菜单与相机菜单主题、替换了内置 LUT 库与卡根 LUT 槽位，并新增真实胶片颗粒/光晕、Thumb-2 加速、53 槽表缓存与整页预热、15 轴屏显校色、双套四挡降噪/锐度等自研功能。**当前唯一发布：v4.97（2026-12-29，b527 线，机身固件 v1.3 only）**；旧版本与历史基准残留已全部清理，仅保留 v4.97。
 
-> **v4.93 重要变化**：照片菜单两条 Photo Style 开关（Cinelike D/V、L.Monochrome D）改为始终开启并从菜单移除，照片页 1/10 → 1/8。累积 v4.74–v4.93 全部改动，**只支持机身固件 v1.3，不再携带 `NOVA12.BIN`**；卡内文件 21 项，完整发布包见 `v4.93-发布包/` 与 `NOVA-b527-v4.93-发布包-20261228.zip`。下文与上游原版的逐项对比、流畅度量化证据和预览图以 **v4.73** 为历史对比基准（v4.93 在其之上继续优化，见「当前最新发布 v4.93」一节）。
+> **v4.97 重要变化**：「更新固件」页删掉二维码，改为全宽显示本仓库 GitHub 地址 `https://github.com/zxy-10/lumix-gx85-by-xhs-amobai`；v4.96 实时 LUT 顶栏「导入说明」精简为 6 行；v4.95 改成小白能照做的 7 行并清掉转换页技术提示；v4.94 新增「导入说明」按钮并把弹窗统一为 `.CUB`；v4.93 两条 Photo Style 开关常开并移除。累积 v4.74–v4.97 全部改动，**只支持机身固件 v1.3，不再携带 `NOVA12.BIN`**；卡内文件 21 项，完整发布包见 `v4.97-发布包/` 与 `NOVA-b527-v4.97-发布包-20261229.zip`。下文与上游原版的逐项对比、流畅度量化证据和预览图以 **v4.73** 为历史对比基准（v4.97 在其之上继续优化，见「当前最新发布 v4.97」一节）。
 
 > 对比基准固定为上游 `frxncyyy/nova` 的 **`NOVA 1.0.0`** 英文原版 SD 卡包 `NOVA-1.0.0.zip`（1,267,168 B，SHA-256 `844a89cff973cfb0728ef96784239b20aaf9ec9bffdf9740c5217d0f8461cc8c`，构建日期 2026-12-02T14:54:23Z，loader API level 1）。本版与上游**共享 loader API level 1**；v4.73 及之前支持机身固件 1.2 / 1.3，**v4.92 起仅支持 1.3**。卡内文件集合和内存布局与上游不同，**不可混拷**。
 
-本仓库为**完整开源仓库**：可直接写卡的成品（`v4.93-发布包/卡内文件/`）、完整源码与工具链（`v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip`，含 `src/`、`cn/`、`gen/`、`host/`、`tools/`、`test/`）、逐版本研究报告与界面预览（`v4.93-发布包/研究报告/`、`预览/`）、汉化版安装器源码（`机身固件安装程序/源码/`），以及全套中文/英文说明与 SHA-1 / SHA-256 校验清单。
+本仓库为**完整开源仓库**：可直接写卡的成品（`v4.97-发布包/卡内文件/`）、完整源码与工具链（`v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip`，含 `src/`、`cn/`、`gen/`、`host/`、`tools/`、`test/`）、逐版本研究报告与界面预览（`v4.97-发布包/研究报告/`、`预览/`）、汉化版安装器源码（`机身固件安装程序/源码/`），以及全套中文/英文说明与 SHA-1 / SHA-256 校验清单。
 
 > 包含 NOVA SD 卡载荷本体、中文包、全部自研源码/工具，以及整合自 `EDTmagiclab/nova-zh-cn` v1.1.1 的**汉化版机身固件安装器**（`机身固件安装程序/`，含中文一键助手与完整安装器源码）；仍**不含** 1080p USB Webcam 应用、解密后的 Panasonic 原厂固件镜像、`out/` 编译产物与编译缓存。纯原厂机身请先按 `机身固件安装程序/小白操作指南.md` 完成一次性加载器写入，之后更新只需替换卡根文件。
 
@@ -19,10 +19,10 @@
 | 维度 | 上游最原版英文 NOVA v1.0.0 | 本中文定制版 v4.73 |
 | --- | --- | --- |
 | 仓库与性质 | [`frxncyyy/nova`](https://github.com/frxncyyy/nova)，面向 GX80/GX85/GX7 Mark II 的英文原版社区固件，作者标注 **pre-release** | 本仓库，基于上游载荷的中文定制与扩展分支，独立版本线（b527 → v4.73） |
-| 版本时间 | 2026-12-02（v1.0.0，唯一正式 release） | b527 基准 2026-12-19 → v4.61…v4.93，最新 v4.93 于 2026-12-28 |
+| 版本时间 | 2026-12-02（v1.0.0，唯一正式 release） | b527 基准 2026-12-19 → v4.61…v4.97，最新 v4.97 于 2026-12-29 |
 | 适配机身 / 固件 | DMC-GX80 / GX85 / GX7 Mark II；原厂固件 **1.2 / 1.3**；loader API level **1** | Lumix GX80 / GX85；原厂固件 **1.2 / 1.3**；loader API level **1**（一致） |
 | 实机验证状态 | 作者在自己的 GX80（region EG）固件 1.2/1.3 上完整实机测试，含安装器、Remove NOVA、全部功能与 USB Webcam；**macOS 包未在 Mac 测试** | b527 基准有 ARM 重建逐字节一致与机内遥测；v4.70/4.72/4.73 以 Unicorn 与 PC 模拟器逐字节对照为主，**真机切换耗时尚未系统量测**；屏显校色硬件写入未逐项实机标定 |
-| 发行内容 | `NOVA-1.0.0.zip`（1,267,168 B，9 个卡内文件）+ 跨平台 Installer（Win/macOS/Linux）+ 独立 `NOVA Webcam` 应用（GPL-2.0）+ `NOVA-MANIFEST.json` | `NOVA-b527-v4.93-发布包-20261228.zip`（8,021,061 B，63 项，卡内 21 个文件）+ 解压目录 `v4.93-发布包/` + 全部自研源码、构建与逆向工具、研究报告、预览、SHA-1/SHA-256 清单 + 汉化版机身安装器；**不含 Remove NOVA 与 Webcam 应用** |
+| 发行内容 | `NOVA-1.0.0.zip`（1,267,168 B，9 个卡内文件）+ 跨平台 Installer（Win/macOS/Linux）+ 独立 `NOVA Webcam` 应用（GPL-2.0）+ `NOVA-MANIFEST.json` | `NOVA-b527-v4.97-发布包-20261229.zip`（8,248,154 B，63 项，卡内 21 个文件）+ 解压目录 `v4.97-发布包/` + 全部自研源码、构建与逆向工具、研究报告、预览、SHA-1/SHA-256 清单 + 汉化版机身安装器；**不含 Remove NOVA 与 Webcam 应用** |
 | 许可 | NOVA 与 Installer：MIT + Commons Clause（禁止销售）；Webcam：GPL-2.0 | 继承 MIT + Commons Clause；自研源码、工具、中文语言包与文档一并在本仓库开源；第三方字体/胶片源/LUT 保留各自许可 |
 | 首次写机 / 更新 | 首次用 Installer 写入加载器一次；更新只拖卡根文件，不动 `NOVA.CFG` 与 `LUTS/` | 同样需上游 Installer 首次写机；更新只替换本版卡根文件，但**必须整组更新固件与 `NOVAZH2.BIN`**，保留自己的 `NOVA.CFG` |
 
@@ -128,35 +128,35 @@
 
 ## 界面预览（菜单与 Peek 实时界面）
 
-以下 8 张图位于 `v4.93-发布包/预览/`，是发布包自带的界面预览（由 PC 模拟器渲染，与对应版本 UI 逐字节一致），展示中文菜单与 Peek 实时界面。
+以下 8 张图位于 `v4.97-发布包/预览/`，是发布包自带的界面预览（由 PC 模拟器渲染，与对应版本 UI 逐字节一致），展示中文菜单与 Peek 实时界面。
 
 ### Peek 实时预览（v4.73：53 槽缓存 + 整页预热）
 
 | Live LUT · Peek 实时界面 | 彩色胶片 · Peek 实时界面 |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-LUT%E9%A2%84%E8%A7%88.png" width="360"><br>`5/15`，中文 LUT 名「胶片 / 古早 / 徕卡 / 电影 / 晴天 / 富士CC …」；整页预热后进 Peek，10 次快切 0 次 SD 未命中 | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-%E8%83%B6%E7%89%87%E9%A2%84%E8%A7%88.png" width="360"><br>`1/26` 彩色胶片组（Ektar 100 / Elite Color 200 / Gold 200 …）；预热后 20×b2、25×b1 快切全部 CB-HIT |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-LUT%E9%A2%84%E8%A7%88.png" width="360"><br>`5/15`，中文 LUT 名「胶片 / 古早 / 徕卡 / 电影 / 晴天 / 富士CC …」；整页预热后进 Peek，10 次快切 0 次 SD 未命中 | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.73-Peek-%E8%83%B6%E7%89%87%E9%A2%84%E8%A7%88.png" width="360"><br>`1/26` 彩色胶片组（Ektar 100 / Elite Color 200 / Gold 200 …）；预热后 20×b2、25×b1 快切全部 CB-HIT |
 
 ### 实时 LUT 页与主界面（v4.69）
 
 | 实时 LUT 完整菜单页 | 主界面 · 柯达 5207 LUT 生效 |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E5%9B%9E%E5%BD%92%E5%AF%B9%E6%AF%94.png" width="360"><br>不透明度 100%、卡上 LUT 中文名、V-Log to 709 / V-Log L V-Gamut / V-Log L lift，右侧卡上 LUT 管理 | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E6%9F%AF%E8%BE%BE5207-%E7%94%9F%E6%95%88.png" width="360"><br>Portra 400 胶片 + 柯达 5207 实时 LUT 生效，顶栏显示当前组合 |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E5%9B%9E%E5%BD%92%E5%AF%B9%E6%AF%94.png" width="360"><br>不透明度 100%、卡上 LUT 中文名、V-Log to 709 / V-Log L V-Gamut / V-Log L lift，右侧卡上 LUT 管理 | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.69-%E5%AE%9E%E6%97%B6LUT%E9%A1%B5-%E6%9F%AF%E8%BE%BE5207-%E7%94%9F%E6%95%88.png" width="360"><br>Portra 400 胶片 + 柯达 5207 实时 LUT 生效，顶栏显示当前组合 |
 
 ### 微调页：颗粒布局、灰化与光标跳过（v4.63 / v4.64 / v4.66）
 
 | v4.63 三步对照（760×1732） | v4.64 三步对照（760×1732） |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.63-%E9%A2%97%E7%B2%92%E5%B8%83%E5%B1%80%E8%BF%98%E5%8E%9F%2B%E5%85%B3%E9%97%AD%E7%81%B0%E5%8C%96-%E9%A2%84%E8%A7%88.png" width="300"><br>① 颗粒强度 / 彩色颗粒 / 颗粒影调布局还原；② 强度关时相关行灰化；③ 灰化行按 ↓ 下拉 | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.64-%E7%81%B0%E8%89%B2%E8%A1%8C%E5%85%89%E6%A0%87%E8%B7%B3%E8%BF%87-%E9%A2%84%E8%A7%88.png" width="300"><br>不可选灰色行光标直接跳过：强度关时从「彩色颗粒」跨过「颗粒影调」到「日期水印」，按 ↑ 同样回跳 |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.63-%E9%A2%97%E7%B2%92%E5%B8%83%E5%B1%80%E8%BF%98%E5%8E%9F%2B%E5%85%B3%E9%97%AD%E7%81%B0%E5%8C%96-%E9%A2%84%E8%A7%88.png" width="300"><br>① 颗粒强度 / 彩色颗粒 / 颗粒影调布局还原；② 强度关时相关行灰化；③ 灰化行按 ↓ 下拉 | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.64-%E7%81%B0%E8%89%B2%E8%A1%8C%E5%85%89%E6%A0%87%E8%B7%B3%E8%BF%87-%E9%A2%84%E8%A7%88.png" width="300"><br>不可选灰色行光标直接跳过：强度关时从「彩色颗粒」跨过「颗粒影调」到「日期水印」，按 ↑ 同样回跳 |
 
 | v4.66 颗粒强度关 | v4.66 颗粒开 |
 | --- | --- |
-| <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E5%BC%BA%E5%BA%A6%E5%85%B3%E7%81%B0%E5%8C%96%E8%B7%B3%E8%BF%87.png" width="360"><br>灰化行 + 光标跳过生效，右侧预览显示日期水印「七段数码」 | <img src="v4.93-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E9%A2%97%E7%B2%92%E5%BC%80.png" width="360"><br>颗粒强度「低」、彩色颗粒「开」、颗粒影调「正片」，右侧显示正片帮助卡 |
+| <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E5%BC%BA%E5%BA%A6%E5%85%B3%E7%81%B0%E5%8C%96%E8%B7%B3%E8%BF%87.png" width="360"><br>灰化行 + 光标跳过生效，右侧预览显示日期水印「七段数码」 | <img src="v4.97-%E5%8F%91%E5%B8%83%E5%8C%85/%E9%A2%84%E8%A7%88/v4.66-%E5%BD%93%E5%89%8D%E9%A2%97%E7%B2%92%E9%A1%B5%E9%9D%A2-%E9%A2%97%E7%B2%92%E5%BC%80.png" width="360"><br>颗粒强度「低」、彩色颗粒「开」、颗粒影调「正片」，右侧显示正片帮助卡 |
 
 ---
 
-## 锐度四挡显式化（已编入 v4.93）
+## 锐度四挡显式化（已编入 v4.97）
 
-v4.93 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默认与最强，去掉原来含糊的 `Low / Medium`，解决旧版 `Default / Low / Medium / Max` 里「Default 不是最弱、Low 已等于机身 +3」的歧义。静照（Photo → 增强细节/锐度）与视频（Video → 增强细节/锐度）两处共用同一组选项：
+v4.97 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默认与最强，去掉原来含糊的 `Low / Medium`，解决旧版 `Default / Low / Medium / Max` 里「Default 不是最弱、Low 已等于机身 +3」的歧义。静照（Photo → 增强细节/锐度）与视频（Video → 增强细节/锐度）两处共用同一组选项：
 
 | 挡位（由弱到强） | 中文显示 | 写入 `MG_IMG_SHARP` 增益 | 对应原厂机身锐度 |
 | --- | --- | --- | --- |
@@ -167,60 +167,60 @@ v4.93 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默�
 
 - **CFG 与迁移**：`cfg.texture` / `cfg.still_sharp` 编码 0..3，`img_ver` 由 1 升到 2；旧 `NOVA.CFG`（`img_ver=1` 或无该键）自动迁移（旧 0 Default / 1 Low → 新 1 默认不强加锐化；旧 2 Medium(+5) → 新 2 强增强(+5)；旧 3 Max(255) → 新 3 最强(255)），原有增益值不丢失；新装默认 1 = 跟随机身，不触发图像引擎覆盖。
 - **对拍照的作用**：每帧由 `feat_ip_edit` 写入 4 路细节增益寄存器 `MG_IMG_SHARP`（128 = 机身 0，-5..+5 = 52..228），提高或压低 JPEG 直出与实时取景画面的边缘对比与细节强度。增益越大，纹理越"锐"，同时高 ISO 噪点、传感器颗粒（NOVA 颗粒效果正是由低 NR + 高细节增益显露出来）也越明显；**RAW 不经过这套寄存器，完全不受影响**，NR 也由独立的 `NR 0 / NR 4（默认）/ NR 8 / NR 12` 四挡控制。高 ISO 或星空拍摄请选 **最弱** 或 **默认**。
-- **打包状态**：涉及 `src/pages.c`、`src/feat.c`、`src/feat.h`、`src/monograin.c`、`src/monograin.h`、`cn/lang/zh.txt`；已编入 `v4.93-发布包/卡内文件/NOVA13.BIN`，完整源码见 v4.93 源码包。
+- **打包状态**：涉及 `src/pages.c`、`src/feat.c`、`src/feat.h`、`src/monograin.c`、`src/monograin.h`、`cn/lang/zh.txt`；已编入 `v4.97-发布包/卡内文件/NOVA13.BIN`，完整源码见 v4.97 源码包。
 
 ---
 
-## 当前最新发布（v4.93 · 2026-12-28）
+## 当前最新发布（v4.97 · 2026-12-29）
 
-完整目录：`v4.93-发布包/`（`README.txt`、`发布说明.txt`、`安装说明.txt`、`卡内文件/`、`校验/`、`源码/`、`研究报告/`、`预览/`）；原包归档：`NOVA-b527-v4.93-发布包-20261228.zip`（8,021,061 B，SHA-256 `b145b0dfea285a1d78f2802421b125d1b8bd346846bcd65a273ae1fa9b26e7ff`）。包内 `校验/发布包-SHA256.txt` 62 项与卡内 `SHA256SUMS.txt` / `SHA1SUMS.TXT` 10 项已逐项校验通过。
+完整目录：`v4.97-发布包/`（`README.txt`、`发布说明.txt`、`安装说明.txt`、`卡内文件/`、`校验/`、`源码/`、`研究报告/`、`预览/`）；原包归档：`NOVA-b527-v4.97-发布包-20261229.zip`（8,248,154 B，SHA-256 `1e52b9036e38c02ce018a26e2cf374c00f90efadbdfd21450961659021487917`）。包内 `校验/发布包-SHA256.txt` 79 项与卡内 `SHA256SUMS.txt` / `SHA1SUMS.TXT` 10 项已逐项校验通过。
 
 **适用范围**：LUMIX GX80 / GX85 / GX7 Mark II，机身固件 **仅 v1.3**；`NOVA12.BIN` 已退役，卡内仍为 **21 项**，不含 `NOVA.CFG` / `NOVA.RUN`。
 
-- 主载荷：`卡内文件/NOVA13.BIN` 583,012 B，SHA-1 `0276f4dc935e532344757bd9fd28311d5cbac488`，SHA-256 `886700043ce924ed24ccbf2cfbeb056d7ad792f7a7c693818b64175580c5240c`
-- 数据包：`NOVAZH2.BIN` 270,668 B、`NOVALUTS.BIN` 159,272 B、`NOVALUTS.IDX` 1,448 B（与 v4.92 完全一致）
-- 完整源码：`v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip`（main `aa15e85` 快照）
-- 界面对照：`v4.93-发布包/预览/v4.93-photo-page-before-v4.92.png` → `v4.93-photo-page-after-v4.93.png`（照片页 1/10 两条开关 → 1/8 直接从「照片细节」开始）
+- 主载荷：`卡内文件/NOVA13.BIN` 576,772 B，SHA-1 `4b62384ad0c28e9b462ac5c6d380061083298fef`，SHA-256 `e0f3332d371269ee83e2721de4fe5ca958d93db0bf02c67cff03bc08599e563a`
+- 中文包：`NOVAZH2.BIN` 270,774 B（SHA-1 `c8fea77bbe9bc42aff0c05e3b9cc4c214d90a002`，788 条 / 605 字符）；`NOVALUTS.BIN`、`NOVALUTS.IDX`、`GX80LDR.BIN` 等其余卡内文件同 v4.93
+- 完整源码：`v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip`（main `75edec9` 快照）
+- 界面对照：`v4.97-发布包/预览/v4.97-update-page-github.png`（GitHub 更新页）、`v4.97-import-guide-6-lines.png`（6 行导入说明）、`v4.97-update-page-github-light.png`（DD20 浅色主题）
 
-### v4.93 改动
+### v4.94–v4.97 改动
 
-照片页（Photo）原来「照片风格」分组下有两只开关：`Cinelike D / V in Photo Style`（把相机隐藏的 Photo Style 8/9 加进机身菜单）和 `L.Monochrome D in Photo Style`（把 L.Monochrome 行换成 Panasonic L.Monochrome D 曲线）。v4.93 把两者**改为始终开启并从菜单删除**，连同分组标题一并移除；照片页从 1/10 变为 1/8。
+- **v4.97（更新固件页去二维码）**：删除 360×360 二维码绘制与 `src/update_qr.h`（18,302 B / 295 行），页面改为全宽显示 `GITHUB / Firmware updates 固件更新 / https://github.com/zxy-10/lumix-gx85-by-xhs-amobai / NOVA 中文固件`，并删除 XIAOHONGSHU 扫码等 6 条译文；固件比 v4.96 小 6,928 B。共 5 文件 +16/−338；菜单项帮助同步改为「打开 GitHub 仓库查看固件更新」。更新页只显示链接，不刷写固件。
+- **v4.96（导入说明 6 行）**：实时 LUT 顶栏「导入说明」删掉「3D LUT = 调色滤镜……」一行，现为 6 行并加大行距；同轮按用户授权修正卡上 `Blue night.CUB` → `BLUENITE.CUB`、`NAMES.TXT` 全角等号 → 半角等号。
+- **v4.95（小白版导入说明）**：指南改为 7 行白话版（放 LUTS 文件夹、1–8 位英文数字文件名、不是 `.cube`、点「导入卡上 LUT」、先备份源 `.CUB`、`NAMES.TXT` 写 `CP200=中文名`、等号左边写 LUT 名不是槽位号）；转换页删掉硬件 9×9×9 技术提示。
+- **v4.94（指南按钮 + `.CUB` 弹窗）**：实时 LUT 页顶栏新增「导入说明」按钮；导入确认弹窗、无 `.CUB` 提示、转换页与帮助中的 `.cube` 统一为 `.CUB`；中文包补回「金秋」字形。
+- **v4.93（Photo Style 常开）**：照片页两条 Photo Style 开关（Cinelike D/V、L.Monochrome D）改为始终开启并从菜单删除，照片页 1/10 → 1/8；旧 `NOVA.CFG` 的 `cinelike=0` / `lmonod=0` 作为未知键忽略。
 
-- 实现：`src/pages.c` 删两行与空分组及只被 Cinelike 使用的 `native_changed()`；`src/feat.c` 从 `CFG_ITEMS` 删 `X(lmonod,0,1)` / `X(cinelike,0,1)`，`feat_defaults()` 设 `cfg.cinelike=1`、`cfg.lmonod=1`；`src/preset_cfg.h` 删旧两行（3 文件 +15/−10）。两个功能本身与画面效果未改。
-- 兼容旧配置：旧 `NOVA.CFG` 里的 `cinelike=0` / `lmonod=0` 作为未知键忽略，启动仍按 1/1 生效；下次保存后两键消失（120 → 118 行）。`Reset NOVA settings` 同样 1/1。
-- 生效条件：Cinelike 在启动 `feat_apply_native()` 中调用 `p_cinelike(1)+pstyle_names_enable(1)`；L.Monochrome D 沿用既有 `fine_active()` / `!lrec` 门控（需胶片或 Live LUT 激活，本卡默认 Live LUT 活跃）。
+### v4.97 安装、验证与注意事项
 
-### v4.93 安装、验证与注意事项
+1. **从 v4.95 / v4.96 升级**：覆盖 `NOVA13.BIN` + `NOVAZH2.BIN` + `SHA1SUMS.TXT` + `SHA256SUMS.txt` 四个文件，其余不动（`NOVAZH.BIN` 不随包分发）。
+2. **从 v4.94 或更早升级**：把 `v4.97-发布包/卡内文件/` 全部 21 个文件复制到卡根覆盖；**把卡根残留的旧 `NOVA12.BIN` 移到备份**。`NOVA.CFG`、`NOVA.RUN`、`LUTS/` 保留不动。
+3. **校验**：`v4.97-发布包/校验/SHA256SUMS.txt`（卡内 10 项）；助手写卡按 `校验/发布包-SHA256.txt` 对全部 21 项逐一核对；包内 79 项清单亦逐项通过。
+4. **门禁与验证**：`verify_v13.py` PASS；`_end 0x900504`，free 41,724 B ≥ 30,000，**gcap 15,232 B ≥ 8,192**，`far_end 0x7ffc40`；host 回归 22/22 ×2 轮 deterministic；mkv13 626/0 unresolved。
+5. **限制与已知风险**：v4.91–v4.97 **仅经主机仿真、门禁与写卡校验，尚未真机复测**；4K30 125M 机身回放未确认；禁止 4K150/200；两项 P2 未修（菜单关闭后失败诊断文字回退、pending Live LUT 可能被后续菜单操作丢弃）。写卡前 bug 检查未见阻塞项；脚本 `emu.py` 仍有两个已移除菜单标签的旧交互步骤，本轮未改/未跑。
+6. **回退**：关机拔电池后，用升级前备份的 `NOVA13.BIN` + 两份清单覆盖回卡根；整体升级建议用旧整包/整卡备份恢复。完整说明见 `v4.97-发布包/安装说明.txt` 与 `发布说明.txt`。
 
-1. **从 v4.92 / v4.91 / v4.90 升级**：只需覆盖 `NOVA13.BIN` + `SHA1SUMS.TXT` + `SHA256SUMS.txt` 三个文件，其余不动。
-2. **从 v4.73 或更早升级**：用 `机身固件安装程序/一键开始.bat` 选【3】，或把 `v4.93-发布包/卡内文件/` 全部 21 个文件复制到卡根覆盖；**把卡根残留的旧 `NOVA12.BIN` 移到备份**。`NOVA.CFG`、`NOVA.RUN`、`LUTS/` 保留不动。
-3. **校验**：`v4.93-发布包/校验/SHA256SUMS.txt`（卡内 10 项）；助手写卡按 `校验/发布包-SHA256.txt` 对全部 21 项逐一核对。
-4. **门禁与验证**：`verify_v13.py` PASS；`_end 0x901d44`，free 35,516 B ≥ 30,000，**gcap 9,152 B ≥ 8,192（较 v4.92 多 960 B，余量恢复）**，`far_end 0x7ffc40`；host 回归 22/22 ×2 轮 deterministic；mkv13 626/0 unresolved。
-5. **限制与已知风险**：v4.91–v4.93 **仅经主机仿真与门禁验证，尚未真机**；4K30 125M 机身回放未确认；禁止 4K150/200；两项 P2 未修（菜单关闭后失败诊断文字回退、pending Live LUT 可能被后续菜单操作丢弃）。脚本 `emu.py` 仍有两个已移除菜单标签的旧交互步骤，本轮未改/未跑。
-6. **回退**：关机拔电池后，用升级前备份的 `NOVA13.BIN` + 两份清单覆盖回卡根；整体升级建议用旧整包/整卡备份恢复。完整说明见 `v4.93-发布包/安装说明.txt` 与 `发布说明.txt`。
-
-## 目录结构（v4.93 唯一发布 + 汉化安装器 + 社交素材）
+## 目录结构（v4.97 唯一发布 + 汉化安装器 + 社交素材）
 
 | 路径 | 说明 |
 | --- | --- |
-| `v4.93-发布包/` | **唯一 v4.93 完整发布包解压内容**（`README.txt`、`发布说明.txt`、`安装说明.txt`、`卡内文件/` 21 项、`校验/`、`源码/`、`研究报告/` 20 篇、`预览/` 15 张） |
-| `NOVA-b527-v4.93-发布包-20261228.zip` | v4.93 发布包原版归档（8,021,061 B，SHA-256 `b145b0df…e7ff`） |
+| `v4.97-发布包/` | **唯一 v4.97 完整发布包解压内容**（`README.txt`、`发布说明.txt`、`安装说明.txt`、`卡内文件/` 21 项、`校验/`、`源码/`、`研究报告/` 26 篇、`预览/` 26 张） |
+| `NOVA-b527-v4.97-发布包-20261229.zip` | v4.97 发布包原版归档（8,248,154 B，SHA-256 `1e52b903…8717`） |
 | `机身固件安装程序/` | **汉化版机身固件安装器（NOVA Installer 1.1.1，Windows x64）**：小白入口 `一键开始.bat` + `xiaobai_helper.py` + `小白操作指南.md`、`NOVA-Installer-1.1.1-windows-x64.zip`、配套 `NOVA-1.1.1.zip`、上游校验和、`源码/`（Python 引擎含 `i18n_zh.py`、Avalonia GUI、打包脚本、文档）与 `README-中文整合说明.md`；首次刷机专用，详见下文 |
 | `NOVA-LUT一键导入工具/` | **任意格式 LUT → 自定义中文名写卡工具（v2，Windows 零依赖）**：`NOVA-LUT一键导入.bat` + `NOVA-LUT-importer.ps1` + `使用说明.txt`；按内容识别 `.cube`/`.3dl`/`.spi3d`/`.csp`/`.mga`/`.m3d`/1D/裸文本，自动转置与归一化成机身标准 3D `.CUB`（8.3 大写名），表格里可手改短名、中文显示名与输入基准，写入 `LUTS\NAMES.TXT` |
 | `社交平台发布-NOVA全套安装教程.txt` | **可直接复制发布的纯文本短文（989 字符）**：重点、红线与功能速览；完整安装流程全部交给配图 |
-| `配图/` | 社交平台配图 8 张：安装流程 4 张（`NOVA-v4.92-安装流程-1准备与红线.png` ~ `-4写卡与日常.png`）+ 界面预览 4 张（`NOVA-v4.92-界面四合一.png`、`NOVA-v4.92-LUT与菜单细节.png`、`NOVA-v4.92-修复前后对比.png`、`NOVA-v4.92-颗粒菜单三步对照.png`；由历史预览原图合成） |
+| `配图/` | 社交平台配图 8 张：安装流程 4 张（`NOVA-v4.97-安装流程-1准备与红线.png` ~ `-4写卡与日常.png`）+ 界面预览 4 张（`NOVA-v4.97-界面四合一.png`、`NOVA-v4.97-LUT与菜单细节.png`、`NOVA-v4.97-修复前后对比.png`、`NOVA-v4.97-颗粒菜单三步对照.png`；由历史预览原图合成） |
 | `MANIFEST-GITHUB-SHA256.txt` | 本 GitHub 仓库全量文件 SHA-256 清单 |
 
 ## 安装（已装过 NOVA 的机身）
 
-**升级到最新 v4.93（v1.3 only）**：见上文「v4.93 安装、验证与注意事项」，或直接按 `v4.93-发布包/安装说明.txt` 与 `v4.93-发布包/README.txt` 执行。Windows 小白可直接双击 `机身固件安装程序/一键开始.bat` 选【3】，自动完成 21 项写卡、校验与旧 `NOVA12.BIN` 备份。
+**升级到最新 v4.97（v1.3 only）**：见上文「v4.97 安装、验证与注意事项」，或直接按 `v4.97-发布包/安装说明.txt` 与 `v4.97-发布包/README.txt` 执行。Windows 小白可直接双击 `机身固件安装程序/一键开始.bat` 选【3】，自动完成 21 项写卡、校验与旧 `NOVA12.BIN` 备份。
 
-**首次安装（纯原厂机身，汉化版机身安装器）**：本仓库已整合取自 [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 的**中文版 NOVA Installer**（`机身固件安装程序/`），含 Windows x64 GUI/文本引擎、完整安装器源码与中文本地化表。它经 USB 服务连接一次性改写机身固件（接受 NOVA 公钥签名 + 开机执行卡根 `GX80LDR.BIN`），支持 GX80/GX85/GX7 Mark II 的固件 1.2 / 1.3 与任意地区，并可从首屏选 **Remove NOVA** 回退原厂。**装完安装器后，务必再用 `v4.93-发布包/卡内文件/` 的 21 个文件完整覆盖 SD 卡根目录**（安装器内嵌的是上游 1.1.1，不是本版 v4.93）。**小白直接双击 `机身固件安装程序/一键开始.bat`**（自动解压、体检、启动安装器、装完一键把 v4.93 写卡并校验，全程中文，零依赖）；完整傻瓜式步骤、按键组合、WinUSB 驱动、报错对照与刷写风险见 `机身固件安装程序/小白操作指南.md`，技术细节另见 `README-中文整合说明.md` 与 `机身固件安装程序/源码/docs/installation-first-time.md`。
+**首次安装（纯原厂机身，汉化版机身安装器）**：本仓库已整合取自 [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1 的**中文版 NOVA Installer**（`机身固件安装程序/`），含 Windows x64 GUI/文本引擎、完整安装器源码与中文本地化表。它经 USB 服务连接一次性改写机身固件（接受 NOVA 公钥签名 + 开机执行卡根 `GX80LDR.BIN`），支持 GX80/GX85/GX7 Mark II 的固件 1.2 / 1.3 与任意地区，并可从首屏选 **Remove NOVA** 回退原厂。**装完安装器后，务必再用 `v4.97-发布包/卡内文件/` 的 21 个文件完整覆盖 SD 卡根目录**（安装器内嵌的是上游 1.1.1，不是本版 v4.97）。**小白直接双击 `机身固件安装程序/一键开始.bat`**（自动解压、体检、启动安装器、装完一键把 v4.97 写卡并校验，全程中文，零依赖）；完整傻瓜式步骤、按键组合、WinUSB 驱动、报错对照与刷写风险见 `机身固件安装程序/小白操作指南.md`，技术细节另见 `README-中文整合说明.md` 与 `机身固件安装程序/源码/docs/installation-first-time.md`。
 
 ## 验证
 
-- **v4.93**：`verify_v13.py` PASS，free 35,516 B、gcap 9,152 B（较 v4.92 +960，余量恢复）、host 22/22 ×2 轮 deterministic、mkv13 626/0 unresolved；包内 `校验/发布包-SHA256.txt` 62 项、卡内 `SHA256SUMS.txt` / `SHA1SUMS.TXT` 各 10 项全通过。**真机尚未复测**。
-- **校验命令**：`sha256sum -c MANIFEST-GITHUB-SHA256.txt`（仓库全量）；`sha256sum -c 校验/发布包-SHA256.txt`（在 `v4.93-发布包/` 内）；`sha1sum -c SHA1SUMS.TXT` 与 `sha256sum -c SHA256SUMS.txt`（在卡根或 `v4.93-发布包/卡内文件/` 内执行）。
+- **v4.97**：`verify_v13.py` PASS，free 41,724 B、gcap 15,232 B、host 22/22 ×2 轮 deterministic、mkv13 626/0 unresolved；包内 `校验/发布包-SHA256.txt` 79 项、卡内 `SHA256SUMS.txt` / `SHA1SUMS.TXT` 各 10 项全通过。**真机尚未复测**。
+- **校验命令**：`sha256sum -c MANIFEST-GITHUB-SHA256.txt`（仓库全量）；`sha256sum -c 校验/发布包-SHA256.txt`（在 `v4.97-发布包/` 内）；`sha1sum -c SHA1SUMS.TXT` 与 `sha256sum -c SHA256SUMS.txt`（在卡根或 `v4.97-发布包/卡内文件/` 内执行）。
 - 发布包不含 `out/`、`tools/port13/cache`、`__pycache__`、用户个人照片或解密固件。
 
 ## 已知限制与回退
@@ -233,6 +233,6 @@ v4.93 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默�
 
 ## 开源范围与许可
 
-- **源码与工具全部开源**：`v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip`（main `aa15e85`，含 `src/`、`cn/`、`gen/`、`host/`、`tools/`、`test/`、`emu.py`、`build.sh` 等）、`机身固件安装程序/源码/`（汉化版 Installer 的 Python 引擎、`i18n_zh.py`、Avalonia GUI、`tools-release/`）、`机身固件安装程序/xiaobai_helper.py`（中文一键助手）、`NOVA-LUT一键导入工具/`。
-- **文档与校验全部公开**：v4.93 逐版本研究报告、界面预览、安装与发布说明、SHA-1 / SHA-256 清单、全量 `MANIFEST-GITHUB-SHA256.txt`、上游安装器 `SHA256SUMS`。
-- 本仓库是最原版英文 [NOVA](https://github.com/frxncyyy/nova)（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）的中文定制分支；汉化版机身安装器整合自 [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1（同许可，署名与第三方声明保留在 `机身固件安装程序/源码/LICENSE` 与安装包 `THIRD-PARTY-NOTICES.txt`）。NOVA Webcam 程序与解密后的 Panasonic 原厂固件仍不在此仓库，请从上游发布页 / 松下支持页获取。完整许可见 `v4.93-发布包/源码/NOVA-b527-v4.93-完整源码-20261228.zip` 与 `机身固件安装程序/源码/LICENSE` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。
+- **源码与工具全部开源**：`v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip`（main `75edec9`，含 `src/`、`cn/`、`gen/`、`host/`、`tools/`、`test/`、`emu.py`、`build.sh` 等）、`机身固件安装程序/源码/`（汉化版 Installer 的 Python 引擎、`i18n_zh.py`、Avalonia GUI、`tools-release/`）、`机身固件安装程序/xiaobai_helper.py`（中文一键助手）、`NOVA-LUT一键导入工具/`。
+- **文档与校验全部公开**：v4.97 逐版本研究报告、界面预览、安装与发布说明、SHA-1 / SHA-256 清单、全量 `MANIFEST-GITHUB-SHA256.txt`、上游安装器 `SHA256SUMS`。
+- 本仓库是最原版英文 [NOVA](https://github.com/frxncyyy/nova)（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）的中文定制分支；汉化版机身安装器整合自 [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1（同许可，署名与第三方声明保留在 `机身固件安装程序/源码/LICENSE` 与安装包 `THIRD-PARTY-NOTICES.txt`）。NOVA Webcam 程序与解密后的 Panasonic 原厂固件仍不在此仓库，请从上游发布页 / 松下支持页获取。完整许可见 `v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip` 与 `机身固件安装程序/源码/LICENSE` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。
