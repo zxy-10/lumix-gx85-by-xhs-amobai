@@ -318,7 +318,7 @@ Integrity: `MANIFEST-SHA256.txt` (573 entries; 574 files including itself), `卡
 | `v4.92-发布包/` | **Latest v4.92 complete package** (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/` 21 items, `校验/`, `源码/`, `研究报告/`, `预览/`) |
 | `NOVA-b527-v4.92-发布包-20261228.zip` | v4.92 original archive (7,955,887 B, SHA-256 `8fad2598…36d4`) |
 | `机身固件安装程序/` | **Chinese-localized body firmware installer (NOVA Installer 1.1.1, Windows x64)**: beginner entry `一键开始.bat` + `xiaobai_helper.py` + `小白操作指南.md`, `NOVA-Installer-1.1.1-windows-x64.zip`, bundled `NOVA-1.1.1.zip`, upstream checksums, `源码/` (Python engine with `i18n_zh.py`, Avalonia GUI, release scripts, docs) and `README-中文整合说明.md`; one-time body preparation only |
-| `社交平台发布-NOVA全套安装教程.md` | **Ready-to-publish short beginner tutorial** (Chinese): full install steps, four safety rules, 4-in-1 UI preview and feature overview |
+| `社交平台发布-NOVA全套安装教程.txt` | **Ready-to-publish short beginner tutorial** (Chinese): full install steps, four safety rules, 4-in-1 UI preview and feature overview |
 | `配图/NOVA-v4.92-界面四合一.png` | 4-in-1 UI preview for social posts (1558×1242, composed from 4 originals in `v4.92-发布包/预览/`) |
 | `v4.73-发布包/` | Previous v4.73 package (`README.txt`, `发布说明.txt`, `安装说明.txt`, `卡内文件/`, `校验/`, `研究报告/`, `预览/`, `源码/`) |
 | `v4.73-发布包/卡内文件/` | 23 v4.73 ready-to-copy card files + `SHA1SUMS.TXT` + `SHA256SUMS.txt` |
