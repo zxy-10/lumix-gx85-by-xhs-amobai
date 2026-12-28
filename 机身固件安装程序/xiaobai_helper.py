@@ -5,7 +5,7 @@
 只做三件事，全部中文提示：
   1. 体检：校验安装包、找松下官方固件、找 SD 卡、查 USB 服务连接
   2. 启动中文版 NOVA Installer
-  3. 装完后把本仓库 v4.73 卡内文件安全写入 SD 卡并逐个校验 SHA-256
+  3. 装完后把本仓库最新发布包（当前 v4.92）卡内文件安全写入 SD 卡并逐个校验 SHA-256
 
 不联网、不下载任何程序、不自动刷机身、不删用户照片和 NOVA.CFG。
 """
@@ -33,7 +33,14 @@ REPO = BASE.parent                               # 仓库根
 ZIP_FILE = BASE / "NOVA-Installer-1.1.1-windows-x64.zip"
 CARD_PKG = BASE / "NOVA-1.1.1.zip"
 SUMS_FILE = BASE / "SHA256SUMS-nova-zh-cn-1.1.1"
-V473_SRC = REPO / "v4.73-发布包" / "卡内文件"
+# 优先写最新发布包；旧包保留作为回退
+CARD_SOURCES = [
+    ("v4.92", REPO / "v4.92-发布包" / "卡内文件"),
+    ("v4.73", REPO / "v4.73-发布包" / "卡内文件"),
+]
+CARD_VERSION, CARD_SRC = next(
+    ((v, p) for v, p in CARD_SOURCES if p.is_dir()), ("未找到", None)
+)
 
 LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
 EXTRACT_ROOT = LOCAL / "NOVA-GX85-Installer"
@@ -44,10 +51,10 @@ LOG_DIR = LOCAL / "NOVA Installer"
 INSTALLER_SHA = "e065426ebadaea95293d3b68e4383ab80133cb9b52b0152362c47593c3ae1a52"
 CARD11_SHA = "5c6c0bf49b81287211b88107d53007292cfb6e01b8f827dd7f58c3d7b8619f12"
 
-# 安装器 Finish 阶段放入卡根、但 v4.73 不使用的上游 1.1.1 旧文件；仅移动备份，不删除
-LEGACY_FILES = ["NOVALANG.BIN", "NOVAZH.BIN", "THEME2UI.BIN", "THEMEDCW.BIN"]
-# 属于用户个人设置，绝不覆盖
-KEEP_FILES = {"NOVA.CFG"}
+# 安装器放入的 1.1.1 旧文件，以及 v1.3-only 后退役的 NOVA12.BIN；仅移动备份，不删除
+LEGACY_FILES = ["NOVALANG.BIN", "NOVAZH.BIN", "THEME2UI.BIN", "THEMEDCW.BIN", "NOVA12.BIN"]
+# 属于用户个人设置/运行时文件，绝不覆盖
+KEEP_FILES = {"NOVA.CFG", "NOVA.RUN"}
 
 
 def line(char: str = "-", n: int = 66) -> None:
@@ -274,7 +281,7 @@ def menu_launch() -> None:
         print("  已取消。")
         return
     print("  已启动安装器窗口。请回到桌面按中文提示一步步操作；")
-    print("  装完最后一屏显示 All done 后，回到本助手选【3】把 v4.73 写进 SD 卡。")
+    print(f"  装完最后一屏显示 All done 后，回到本助手选【3】把 {CARD_VERSION} 写进 SD 卡。")
     try:
         subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
     except Exception as e:
@@ -282,13 +289,19 @@ def menu_launch() -> None:
 
 
 def menu_write_card() -> None:
-    title("把 v4.73 中文固件写进 SD 卡（安装器完成后做这一步）")
-    if not V473_SRC.is_dir():
-        print(f"  [X] 找不到 v4.73 卡内文件目录：{V473_SRC}")
+    title(f"把 {CARD_VERSION} 中文固件写进 SD 卡（安装器完成后做这一步）")
+    if CARD_SRC is None or not CARD_SRC.is_dir():
+        print("  [X] 找不到任何发布包的卡内文件目录。")
         return
-    sums = parse_sha256sums(V473_SRC / "SHA256SUMS.txt")
-    files = sorted(p for p in V473_SRC.iterdir() if p.is_file() and p.name not in KEEP_FILES)
-    print(f"  待写入：{len(files)} 个文件（跳过 NOVA.CFG，保留你的个人设置）")
+    # 优先用发布包自带的全量 SHA-256 清单，保证每个文件都对得上官方值
+    pkg_sums = parse_sha256sums(CARD_SRC.parent / "校验" / "发布包-SHA256.txt")
+    sums = {k[len("卡内文件/"):]: v for k, v in pkg_sums.items() if k.startswith("卡内文件/")}
+    sums.update(parse_sha256sums(CARD_SRC / "SHA256SUMS.txt"))
+    files = sorted(p for p in CARD_SRC.iterdir() if p.is_file() and p.name not in KEEP_FILES)
+    print(f"  待写入：{len(files)} 个文件（跳过 NOVA.CFG / NOVA.RUN，保留你的个人设置）")
+    if CARD_VERSION == "v4.92":
+        print("  注意：v4.92 仅支持机身固件 v1.3，不再携带 NOVA12.BIN；")
+        print("        卡根残留的旧 NOVA12.BIN 会自动移入备份目录。")
     print("  你的照片、视频、LUTS 文件夹不会被删除或覆盖。")
     need = sum(p.stat().st_size for p in files)
     cards = find_cards()
@@ -303,14 +316,14 @@ def menu_write_card() -> None:
             return
     root = Path(card["drive"])
 
-    # 把安装器放入、但 v4.73 不用的 1.1.1 旧 BIN 移到备份目录（不删除）
+    # 把 1.1.1 旧文件和退役的 NOVA12.BIN 移到备份目录（不删除）
     stale = [root / n for n in LEGACY_FILES if (root / n).is_file()]
     if stale:
         bak = root / "NOVA-旧版备份" / time.strftime("%Y%m%d-%H%M%S")
         bak.mkdir(parents=True, exist_ok=True)
         for p in stale:
             shutil.move(str(p), str(bak / p.name))
-        print(f"  已把 {len(stale)} 个 1.1.1 旧文件移动到：{bak}")
+        print(f"  已把 {len(stale)} 个旧文件移动到：{bak}（{', '.join(p.name for p in stale)}）")
 
     print("\n  正在复制并逐个校验 SHA-256 ...")
     bad = []
@@ -332,9 +345,9 @@ def menu_write_card() -> None:
     if bad:
         print(f"\n  [!] 有 {len(bad)} 个文件失败：{', '.join(bad)}。请重新插卡再试一次。")
         return
-    print("\n  [完成] v4.73 已写入并全部校验通过。")
+    print(f"\n  [完成] {CARD_VERSION} 已写入并全部校验通过。")
     print("  接下来：安全弹出 SD 卡 → 插回相机 → 开机。")
-    print("  验证：NOVA 菜单里应能看到中文界面与 v4.73 的流畅预览。")
+    print(f"  验证：NOVA 菜单里应能看到中文界面与 {CARD_VERSION} 的新特性。")
     print("  临时关掉 NOVA：开机时按住 DISP；彻底关掉：拔卡或删除卡根 GX80LDR.BIN。")
 
 
@@ -363,10 +376,11 @@ def main() -> None:
         print("\n  请选择要做的事：")
         print("    [1] 安装前体检（查安装包、官方固件、SD 卡、USB 连接）")
         print("    [2] 启动中文版机身安装器（首次刷机）")
-        print("    [3] 装完后：把 v4.73 写进 SD 卡并校验  <<< 最容易漏的一步")
+        print(f"    [3] 装完后：把 {CARD_VERSION} 写进 SD 卡并校验  <<< 最容易漏的一步")
         print("    [4] 查看排障日志目录")
         print("    [0] 退出")
-        choice = ask("\n  输入数字回车：")
+        print()
+        choice = ask("  输入数字回车：")
         try:
             if choice == "1":
                 menu_check()
