@@ -166,6 +166,7 @@ class Tee:
             pass
         try:
             self._fp.write(self._plain(text))
+            self._fp.flush()
         except Exception:
             pass
         return len(text)

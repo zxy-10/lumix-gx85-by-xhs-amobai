@@ -8,6 +8,7 @@ set "NOVA_HELPER=%NOVA_BASE%xiaobai_helper.py"
 set "NOVA_DEST=%LOCALAPPDATA%\NOVA-GX85-Installer"
 set "NOVA_PY=%NOVA_DEST%\NOVA-Installer\engine\python\python.exe"
 set "PYTHONDONTWRITEBYTECODE=1"
+set "PYTHONUNBUFFERED=1"
 
 if not exist "%NOVA_ZIP%" goto missing_zip
 if not exist "%NOVA_HELPER%" goto missing_helper
