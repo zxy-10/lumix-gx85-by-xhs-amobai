@@ -128,7 +128,7 @@ Support is **completely voluntary and changes no firmware behaviour**. A GitHub 
 
 ## 4. Repository Layout
 
-The repo is split in two: **`一键安装/` holds only what installation needs (35 self-contained files)**, while **`开发资料/` holds reverse-engineering sources, research reports and extra tools**. Installing never requires touching `开发资料/`.
+The repo is split in three: **`一键安装/` holds only what installation needs (35 self-contained files)**, **`开发资料/` holds reverse-engineering sources, research reports and extra tools**, and **`WiFi传图APP-影渡GX85/` is the standalone phone-side Wi-Fi transfer APK**. Installing never requires touching the last two.
 
 | Path | Purpose |
 |---|---|
@@ -138,11 +138,11 @@ The repo is split in two: **`一键安装/` holds only what installation needs (
 | `一键安装/NOVA-Installer-1.1.1-windows-x64.zip` | Unmodified upstream `EDTmagiclab/nova-zh-cn` v1.1.1 Chinese GUI installer (bundled Python 3.12 + libusb) |
 | `一键安装/Zadig/`, `一键安装/松下官方固件/` | Zadig 2.9 + GPLv3 licences; Panasonic official v1.3 archive + checksums |
 | `一键安装/卡内文件/`, `一键安装/校验/` | 21 v5.02 card-root files + package SHA-256 list (also used for manual card writes) |
+| `WiFi传图APP-影渡GX85/` | **Standalone phone-side tool**: GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
 | `开发资料/NOVA-b527-v5.02-发布包-20261229.zip` | Original full release archive (34 research reports + 39 previews) |
 | `开发资料/v5.02-发布包/` | Extracted release mirror: full source zip (main `c4572e4`), changelogs, card & checksum lists |
 | `开发资料/安装器源码/` | Complete source of the upstream Chinese installer |
 | `开发资料/NOVA-LUT一键导入工具/` | Any common text LUT → standard `.CUB` with custom Chinese display name |
-| `开发资料/WiFi传图APP-影渡GX85/` | GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
 | `MANIFEST-GITHUB-SHA256.txt` | Byte-exact SHA-256 manifest of every repo file except the manifest itself |
 
 ---
@@ -197,4 +197,4 @@ sha1sum -c SHA1SUMS.TXT && sha256sum -c SHA256SUMS.txt   # card root or 卡内�
 
 This repository opens the complete payload source (main `c4572e4`), the Chinese installer source (integrated from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1), the one-click helper, the LUT tool, per-version research reports and checksum lists. Firmware inherits upstream [NOVA](https://github.com/frxncyyy/nova) **MIT + Commons Clause** (no sales); third-party fonts, film sources and LUTs retain their own licences.
 
-`开发资料/WiFi传图APP-影渡GX85/` is a **third-party binary APK with no App source**; its embedded LumaLink Apache-2.0 licence and Panasonic / LUMIX trademark notice are in that folder's `第三方许可/`. `一键安装/Zadig/` redistributes the GPLv3 third-party tool verbatim (see `来源与许可.txt`); `一键安装/松下官方固件/` is Panasonic's unmodified official v1.3 upgrade archive, copyright Panasonic, included only to upgrade/restore stock firmware (see `来源与校验.txt`). Decrypted Panasonic firmware images and the 1080p USB Webcam app are not included. Community firmware — flashing and card writes are at your own risk, and are unrelated to Panasonic.
+`WiFi传图APP-影渡GX85/` is a **third-party binary APK with no App source**; its embedded LumaLink Apache-2.0 licence and Panasonic / LUMIX trademark notice are in that folder's `第三方许可/`. `一键安装/Zadig/` redistributes the GPLv3 third-party tool verbatim (see `来源与许可.txt`); `一键安装/松下官方固件/` is Panasonic's unmodified official v1.3 upgrade archive, copyright Panasonic, included only to upgrade/restore stock firmware (see `来源与校验.txt`). Decrypted Panasonic firmware images and the 1080p USB Webcam app are not included. Community firmware — flashing and card writes are at your own risk, and are unrelated to Panasonic.
