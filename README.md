@@ -199,7 +199,7 @@ v4.97 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默�
 5. **限制与已知风险**：v4.91–v4.97 **仅经主机仿真、门禁与写卡校验，尚未真机复测**；4K30 125M 机身回放未确认；禁止 4K150/200；两项 P2 未修（菜单关闭后失败诊断文字回退、pending Live LUT 可能被后续菜单操作丢弃）。写卡前 bug 检查未见阻塞项；脚本 `emu.py` 仍有两个已移除菜单标签的旧交互步骤，本轮未改/未跑。
 6. **回退**：关机拔电池后，用升级前备份的 `NOVA13.BIN` + 两份清单覆盖回卡根；整体升级建议用旧整包/整卡备份恢复。完整说明见 `v4.97-发布包/安装说明.txt` 与 `发布说明.txt`。
 
-## 目录结构（v4.97 唯一发布 + 汉化安装器 + 社交素材）
+## 目录结构（v4.97 唯一发布 + 汉化安装器 + LUT 工具 + Wi-Fi 传图 App + 社交素材）
 
 | 路径 | 说明 |
 | --- | --- |
@@ -207,6 +207,7 @@ v4.97 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默�
 | `NOVA-b527-v4.97-发布包-20261229.zip` | v4.97 发布包原版归档（8,248,154 B，SHA-256 `1e52b903…8717`） |
 | `机身固件安装程序/` | **汉化版机身固件安装器（NOVA Installer 1.1.1，Windows x64）**：小白入口 `一键开始.bat` + `xiaobai_helper.py` + `小白操作指南.md`、`NOVA-Installer-1.1.1-windows-x64.zip`、配套 `NOVA-1.1.1.zip`、上游校验和、`源码/`（Python 引擎含 `i18n_zh.py`、Avalonia GUI、打包脚本、文档）与 `README-中文整合说明.md`；首次刷机专用，详见下文 |
 | `NOVA-LUT一键导入工具/` | **任意格式 LUT → 自定义中文名写卡工具（v2，Windows 零依赖）**：`NOVA-LUT一键导入.bat` + `NOVA-LUT-importer.ps1` + `使用说明.txt`；按内容识别 `.cube`/`.3dl`/`.spi3d`/`.csp`/`.mga`/`.m3d`/1D/裸文本，自动转置与归一化成机身标准 3D `.CUB`（8.3 大写名），表格里可手改短名、中文显示名与输入基准，写入 `LUTS\NAMES.TXT` |
+| `WiFi传图APP-影渡GX85/` | **GX85 / GX80 手机端 Wi-Fi 传图 App**：`影渡GX85-v1.7.0-gx85.apk`（包名 `com.kitsch.gx85sync.gx85`，版本 `1.7.0-gx85`，12,866,220 B，SHA-256 `2f101f20…9eb8b`，原文件名 `base(2).apk`；内嵌 GX85 插件 v1.12）、`README.md` 使用说明与 `第三方许可/`（LumaLink Apache-2.0 LICENSE + NOTICE）；仅二进制 APK，不含源码 |
 | `社交平台发布-NOVA全套安装教程.txt` | **可直接复制发布的纯文本短文（989 字符）**：重点、红线与功能速览；完整安装流程全部交给配图 |
 | `配图/` | 社交平台配图 8 张：安装流程 4 张（`NOVA-v4.97-安装流程-1准备与红线.png` ~ `-4写卡与日常.png`）+ 界面预览 4 张（`NOVA-v4.97-界面四合一.png`、`NOVA-v4.97-LUT与菜单细节.png`、`NOVA-v4.97-修复前后对比.png`、`NOVA-v4.97-颗粒菜单三步对照.png`；由历史预览原图合成） |
 | `MANIFEST-GITHUB-SHA256.txt` | 本 GitHub 仓库全量文件 SHA-256 清单 |
@@ -236,3 +237,4 @@ v4.97 中的锐度菜单改为**从弱到强四挡**，明确给出最弱、默�
 - **源码与工具全部开源**：`v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip`（main `75edec9`，含 `src/`、`cn/`、`gen/`、`host/`、`tools/`、`test/`、`emu.py`、`build.sh` 等）、`机身固件安装程序/源码/`（汉化版 Installer 的 Python 引擎、`i18n_zh.py`、Avalonia GUI、`tools-release/`）、`机身固件安装程序/xiaobai_helper.py`（中文一键助手）、`NOVA-LUT一键导入工具/`。
 - **文档与校验全部公开**：v4.97 逐版本研究报告、界面预览、安装与发布说明、SHA-1 / SHA-256 清单、全量 `MANIFEST-GITHUB-SHA256.txt`、上游安装器 `SHA256SUMS`。
 - 本仓库是最原版英文 [NOVA](https://github.com/frxncyyy/nova)（Copyright (c) 2026 frxncyyy and the NOVA contributors，MIT + Commons Clause）的中文定制分支；汉化版机身安装器整合自 [EDTmagiclab/nova-zh-cn](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1（同许可，署名与第三方声明保留在 `机身固件安装程序/源码/LICENSE` 与安装包 `THIRD-PARTY-NOTICES.txt`）。NOVA Webcam 程序与解密后的 Panasonic 原厂固件仍不在此仓库，请从上游发布页 / 松下支持页获取。完整许可见 `v4.97-发布包/源码/NOVA-b527-v4.97-完整源码-20261229.zip` 与 `机身固件安装程序/源码/LICENSE` 内对应文件；第三方字体、胶片源与 LUT 素材许可见各自 `LICENSE.txt` / `OFL.txt` / `SOURCES.txt`。
+- **例外（仅二进制分发）**：`WiFi传图APP-影渡GX85/` 是第三方 Android App「影渡 GX85」的编译 APK，不含该 App 源码；其内嵌插件使用的 LumaLink Apache-2.0 许可与 NOTICE 原样保留在 `WiFi传图APP-影渡GX85/第三方许可/`。Panasonic / LUMIX 为松下商标，该 App 与松下无隶属或背书关系。
