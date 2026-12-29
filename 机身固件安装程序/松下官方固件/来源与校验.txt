@@ -1,0 +1,22 @@
+松下原厂机身固件 DMC-GX85 / GX80 / GX7 Mark II Ver.1.3
+=======================================================
+
+用途：上游中文安装器在改写机身前，需要松下官方 v1.3 固件作为原始输入。
+      本包已原样附在仓库里，首次安装无需再去松下官网下载。
+
+官方下载页：https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/dl/gx80_gx85.html
+官方直链：  https://av.jpn.support.panasonic.com/support/share/eww/en/dsc/fts/zip/GX85_V13.zip
+文件大小：  75,425,993 B
+ZIP SHA-256：08cc0abd0b9f52501877f51eb889195a96c9a4933cbce370d01fb69924400d34
+
+压缩包内唯一文件：
+  名称      GX85_V13.bin
+  大小      75,681,792 B
+  SHA-256   febb489d449e4a1c24696c3004822a6a458dc8a60416e57f8475556b57b0a070
+
+说明：据上游安装器 targets.json，GX85_V13.bin、GX80_V13.bin 与日版
+      GX7M2V13.bin 字节完全相同；助手会把解出的官方 bin 以 GX80_V13.bin
+      名称复制到 Windows「下载」文件夹，安装器即可自动识别并校验。
+
+本文件为松下原厂固件，仅原样分发、只用于把机身升级/恢复到官方 v1.3，
+版权归松下所有；NOVA 与松下无关。

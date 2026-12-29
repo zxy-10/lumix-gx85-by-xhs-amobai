@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GX85 / GX80 NOVA 小白助手（Windows）。
+"""GX85 / GX80 NOVA 一键刷完助手（Windows）。
 
-只做三件事，全部中文提示：
-  1. 体检：校验安装包、找松下官方固件、找 SD 卡、查 USB 服务连接
-  2. 启动中文版 NOVA Installer
-  3. 装完后把本仓库最新发布包（当前 v5.02）卡内文件安全写入 SD 卡并逐个校验 SHA-256
+默认一条龙，全部中文提示，全程离线：
+  1. 校验上游中文安装器成品、本地 Zadig、本地松下官方 v1.3 固件，自动把官方固件备到「下载」
+  2. 需要时自动打开本地 Zadig 引导装 WinUSB 驱动
+  3. 启动上游中文安装器成品（NOVA-Installer.exe），按 5 阶段刷机身
+  4. 装完自动把本版 v5.02 卡内 21 个文件写入 SD 卡并逐个校验 SHA-256
 
-不联网、不下载任何程序、不自动刷机身、不删用户照片和 NOVA.CFG。
+刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品，未改一行；
+本助手只负责把所需文件备齐并衔接最后写卡。不联网、不删照片和 NOVA.CFG。
+可用参数：--menu（传统四选一菜单）、--card-only（只写卡）、--logs（日志目录）。
 """
 from __future__ import annotations
 
@@ -47,8 +50,15 @@ EXTRACT_DIR = EXTRACT_ROOT / "NOVA-Installer"
 EXE = EXTRACT_DIR / "NOVA-Installer.exe"
 LOG_DIR = LOCAL / "NOVA Installer"
 
+ZADIG_EXE = BASE / "Zadig" / "zadig-2.9.exe"
+OFFICIAL_FW_ZIP = BASE / "松下官方固件" / "GX85_V13.zip"
+
 INSTALLER_SHA = "e065426ebadaea95293d3b68e4383ab80133cb9b52b0152362c47593c3ae1a52"
 CARD11_SHA = "5c6c0bf49b81287211b88107d53007292cfb6e01b8f827dd7f58c3d7b8619f12"
+ZADIG_SHA = "4ecaa95df3da3621486a043aef8b3050b8bafe7c901402871e816229ef82039b"
+OFFICIAL_ZIP_SHA = "08cc0abd0b9f52501877f51eb889195a96c9a4933cbce370d01fb69924400d34"
+OFFICIAL_BIN_SHA = "febb489d449e4a1c24696c3004822a6a458dc8a60416e57f8475556b57b0a070"
+OFFICIAL_BIN_SIZE = 75681792
 
 # 安装器放入的 1.1.1 旧文件，以及 v1.3-only 后退役的 NOVA12.BIN；仅移动备份，不删除
 LEGACY_FILES = ["NOVALANG.BIN", "NOVAZH.BIN", "THEME2UI.BIN", "THEMEDCW.BIN", "NOVA12.BIN"]
@@ -212,82 +222,143 @@ def check_installer() -> None:
         print(f"  配套卡内包：{'[OK] 官方值一致' if h2 == CARD11_SHA else '[X] 校验不符'}")
 
 
-def check_firmware() -> None:
-    print("\n【2】松下官方固件文件（安装器会向你索要，必须原版）")
+def check_zadig() -> bool:
+    print("\n【2】WinUSB 驱动工具（本地自带 Zadig 2.9）")
+    if not ZADIG_EXE.is_file():
+        print(f"  [X] 缺少 {ZADIG_EXE.name}。请重新完整下载仓库，不要只下载单个文件。")
+        return False
+    h = sha256_file(ZADIG_EXE)
+    if h != ZADIG_SHA:
+        print(f"  [X] Zadig 校验不符（{h[:12]}…），请重新下载仓库。")
+        return False
+    print("  [OK] 已自带官方 Zadig 2.9（5.1 MB，SHA-256 校验通过，免安装）。")
+    return True
+
+
+def check_firmware() -> bool:
+    print("\n【3】松下官方 v1.3 固件（本地自带，自动备到「下载」文件夹）")
+    if not OFFICIAL_FW_ZIP.is_file():
+        print(f"  [X] 缺少 {OFFICIAL_FW_ZIP.name}。请重新完整下载仓库。")
+        return False
+    if sha256_file(OFFICIAL_FW_ZIP) != OFFICIAL_ZIP_SHA:
+        print("  [X] 官方固件压缩包校验不符，请重新下载仓库。")
+        return False
+    try:
+        with zipfile.ZipFile(OFFICIAL_FW_ZIP) as z:
+            data = z.read("GX85_V13.bin")
+    except Exception as e:
+        print(f"  [X] 官方固件压缩包损坏：{e}")
+        return False
+    if len(data) != OFFICIAL_BIN_SIZE or hashlib.sha256(data).hexdigest() != OFFICIAL_BIN_SHA:
+        print("  [X] 官方固件内部 bin 校验不符，请重新下载仓库。")
+        return False
     downloads = Path.home() / "Downloads"
-    names = [
-        "GX80_V13.zip", "GX80_V13.bin", "GX85_V13.zip", "GX85_V13.bin",
-        "GX80_V12.bin", "GX85_V12.bin", "GX7M2V13.bin",
-    ]
-    found = [n for n in names if (downloads / n).is_file()]
-    if found:
-        for n in found:
-            print(f"  [OK] Downloads 里找到：{n}")
-    else:
-        print("  [!] Downloads 里还没找到官方固件。先去松下官网下载：")
-        print("      https://av.jpn.support.panasonic.com/support/global/cs/dsc/download/fts/dl/gx80_gx85.html")
-        print("      固件 1.3：GX80 下 GX80_V13.zip，GX85 下 GX85_V13.zip")
-        print("      下载后不要改文件名，直接放进「下载」文件夹，安装器会自动找到。")
+    dst = downloads / "GX80_V13.bin"
+    try:
+        downloads.mkdir(parents=True, exist_ok=True)
+        if not dst.is_file() or sha256_file(dst) != OFFICIAL_BIN_SHA:
+            dst.write_bytes(data)
+        print(f"  [OK] 已自动备好松下官方 v1.3：{dst}")
+        print("       （GX85 / GX80 / GX7M2 固件字节相同，安装器会用它做原始输入）")
+    except Exception as e:
+        print(f"  [X] 写入「下载」文件夹失败：{e}")
+        return False
+    return True
 
 
 def check_cards() -> list[dict]:
-    print("\n【3】SD 卡")
+    print("\n【4】SD 卡")
     cards = find_cards()
     show_cards(cards)
     return cards
 
 
-def check_usb() -> None:
-    print("\n【4】相机 USB 服务连接（04DA:2370）")
+def usb_ready() -> bool:
     try:
         out = subprocess.check_output(
             ["powershell", "-NoProfile", "-Command",
              "(Get-PnpDevice -PresentOnly | Where-Object { $_.DeviceID -match 'VID_04DA&PID_2370' } | Measure-Object).Count"],
             text=True, timeout=8, stderr=subprocess.DEVNULL,
         ).strip()
-        if out.isdigit() and int(out) > 0:
-            print("  [OK] 已检测到相机服务接口 04DA:2370。")
-            return
+        return out.isdigit() and int(out) > 0
     except Exception:
-        pass
-    print("  [!] 暂时没检测到。二选一：")
-    print("      A. 推荐：先做一次区域解锁（见《小白操作指南.md》第 3 步），之后正常开机就能连。")
-    print("      B. 临时服务模式：转盘拨到 P，同时按住 回放 + AF/AE LOCK + 右方向键 开机。")
-    print("      然后装 Zadig 给 04DA 2370 装 WinUSB 驱动（见指南第 4 步）。")
+        return False
+
+
+def check_usb() -> None:
+    print("\n【5】相机 USB 服务连接（04DA:2370）")
+    if usb_ready():
+        print("  [OK] 已检测到相机服务接口 04DA:2370。")
+    else:
+        print("  [!] 暂时没检测到。用服务模式开机后，本助手会自动打开本地 Zadig 装驱动。")
+
+
+def ensure_zadig_driver() -> bool:
+    """一条龙流程：USB 未就绪时自动打开本地 Zadig 并手把手引导。"""
+    if usb_ready():
+        print("\n  [OK] 相机 USB 服务接口已就绪，不需要再装驱动。")
+        return True
+    print("\n" + "=" * 66)
+    print("  现在装 WinUSB 驱动（只需要做一次，工具已在本文件夹里）")
+    print("=" * 66)
+    print("  1. 相机取出电池 10 秒 → 装回 → 转盘拨到 P → 关机")
+    print("  2. 按住【回放 + AF/AE LOCK + 右方向键】不放，开机，然后松手")
+    print("     （已经做过区域解锁的相机，正常开机即可）")
+    print("  3. 用原装 USB 数据线把相机直插电脑")
+    print("  4. 本助手正在打开本地 Zadig，请在窗口里：")
+    print("        Options → 勾选 List All Devices")
+    print("        下拉框选 USB ID 为 04DA 2370 的设备")
+    print("        右侧目标驱动选 WinUSB → 点 Install Driver")
+    print("  5. 装完回到本窗口，按回车继续")
+    try:
+        subprocess.Popen([str(ZADIG_EXE)], cwd=str(ZADIG_EXE.parent))
+        print(f"\n  已打开：{ZADIG_EXE}")
+    except Exception as e:
+        print(f"  [!] 自动打开 Zadig 失败：{e}，请手动双击 {ZADIG_EXE}")
+    ask("\n  装好 WinUSB 驱动后，回到这里按回车继续...")
+    if usb_ready():
+        print("  [OK] 相机 USB 服务接口已就绪。")
+        return True
+    print("  [!] 还没检测到相机服务接口。可以再试一次，或看《小白操作指南.md》报错表。")
+    return False
 
 
 def menu_check() -> None:
     title("安装前体检")
     check_installer()
+    check_zadig()
     check_firmware()
     check_cards()
     check_usb()
-    print("\n体检结束。全部打 [OK] 后再启动安装器。")
+    print("\n体检结束。全部打 [OK] 后即可开始。")
 
 
-def menu_launch() -> None:
-    title("启动中文版机身安装器")
+def menu_launch(auto: bool = False) -> bool:
+    title("启动上游中文安装器成品（NOVA-Installer.exe）")
     check_installer()
     if not ensure_extracted():
-        return
+        return False
     if not EXE.is_file():
         print("  [X] 安装器主程序缺失。")
-        return
-    print("\n  即将启动 NOVA-Installer.exe（中文界面）。")
-    print("  提醒：刷写过程中相机绝对不能断电、拔电池或关机！")
-    ans = ask("  已经准备好满电电池和 USB 线了吗？输入 YES 启动：").upper()
-    if ans != "YES":
-        print("  已取消。")
-        return
-    print("  已启动安装器窗口。请回到桌面按中文提示一步步操作；")
-    print(f"  装完最后一屏显示 All done 后，回到本助手选【3】把 {CARD_VERSION} 写进 SD 卡。")
+        return False
+    print("\n  即将启动 EDTmagiclab/nova-zh-cn 1.1.1 中文 GUI 成品，未改一行。")
+    print("  红线：刷写过程中相机绝对不能断电、拔电池、关机或拔 USB 线！")
+    if not auto:
+        ans = ask("  已经准备好满电电池和 USB 线了吗？输入 YES 启动：").upper()
+        if ans != "YES":
+            print("  已取消。")
+            return False
     try:
         subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
     except Exception as e:
         print(f"  [X] 启动失败：{e}")
+        return False
+    print("  已打开安装器窗口。按中文界面 5 个阶段（Connect → Back up → Update 1 → Update 2 → Finish）走完。")
+    ask(f"\n  最后一屏 5 个阶段全绿、显示 All done 后，回到这里按回车，自动把 {CARD_VERSION} 写进 SD 卡...")
+    return True
 
 
-def menu_write_card() -> None:
+def menu_write_card(auto: bool = False) -> None:
     title(f"把 {CARD_VERSION} 中文固件写进 SD 卡（安装器完成后做这一步）")
     if CARD_SRC is None or not CARD_SRC.is_dir():
         print("  [X] 找不到任何发布包的卡内文件目录。")
@@ -306,7 +377,11 @@ def menu_write_card() -> None:
     need = sum(p.stat().st_size for p in files)
     cards = find_cards()
     show_cards(cards)
-    card = pick_card(cards)
+    if auto and len(cards) == 1:
+        card = cards[0]
+        print(f"\n  自动选中唯一 SD 卡：{card['drive']}（{card['label']}）")
+    else:
+        card = pick_card(cards)
     if card is None:
         print("  已取消，未改动 SD 卡。")
         return
@@ -369,14 +444,59 @@ def menu_logs() -> None:
     print("\n  出问题先看《小白操作指南.md》最后一节「常见报错对照表」。")
 
 
-def main() -> None:
-    title("GX85 / GX80 · NOVA 中文安装小白助手")
-    print("  本助手不联网、不自动刷机身、不删除照片。所有关键步骤都要你确认。")
+def run_all() -> None:
+    """默认一条龙：备齐所有离线文件 → 装驱动 → 跑上游成品安装器 → 自动写 v5.02 卡内文件。"""
+    title("GX85 / GX80 · NOVA v5.02 一键刷完")
+    print("  全程离线，不需要另外下载任何工具或固件。")
+    print("  刷机身用的是上游 EDTmagiclab/nova-zh-cn 1.1.1 中文 GUI 成品，未改一行；")
+    print("  本助手只负责备齐文件、引导驱动、并在装完后自动写入本版 v5.02。")
+    print("\n  ★ 四条红线（违反了可能变砖）：")
+    print("    1. 刷机过程中相机绝不断电、拔电池、关机、拔 USB 线；电池充满。")
+    print("    2. 相机问「是否更新固件」时，没等电脑说 Start the update 之前不要按「是」。")
+    print("    3. 选 SD 卡时看清盘符和卷标，别选到系统盘。")
+    print("    4. 不要按 Fn1 + Fn2 开机（那是工厂校准模式）。")
+    print("\n  现在开始，按屏幕中文提示走即可。")
+
+    check_installer()
+    check_zadig()
+    check_firmware()
+    if not ensure_extracted():
+        pause()
+        return
+
+    for _ in range(3):
+        cards = find_cards()
+        if cards:
+            show_cards(cards)
+            break
+        print("\n  [!] 没找到 SD 卡。请先在相机里格式化 SD 卡并拍一张照，再把卡插入电脑读卡器。")
+        ask("  插好后按回车重新检测（直接回车退出）...")
+    else:
+        print("  [X] 始终没找到 SD 卡，先退出。")
+        pause()
+        return
+
+    if not ensure_zadig_driver():
+        pause()
+        return
+    if not menu_launch(auto=True):
+        pause()
+        return
+    menu_write_card(auto=True)
+    print("\n" + "=" * 66)
+    print("  全部完成！安全弹出 SD 卡 → 插回相机 → 开机即可。")
+    print(f"  中文菜单 + {CARD_VERSION} 新特性，就是装好了。")
+    print("=" * 66)
+    pause()
+
+
+def menu() -> None:
+    title("GX85 / GX80 · NOVA 中文安装助手（高级菜单）")
     while True:
         print("\n  请选择要做的事：")
-        print("    [1] 安装前体检（查安装包、官方固件、SD 卡、USB 连接）")
-        print("    [2] 启动中文版机身安装器（首次刷机）")
-        print(f"    [3] 装完后：把 {CARD_VERSION} 写进 SD 卡并校验  <<< 最容易漏的一步")
+        print("    [1] 安装前体检（安装包、Zadig、官方固件、SD 卡、USB 连接）")
+        print("    [2] 启动中文版机身安装器（上游成品 GUI）")
+        print(f"    [3] 装完后：把 {CARD_VERSION} 写进 SD 卡并校验")
         print("    [4] 查看排障日志目录")
         print("    [0] 退出")
         print()
@@ -400,6 +520,27 @@ def main() -> None:
         except Exception as e:
             print(f"  [X] 出了点问题：{e}")
             print("      请把这段文字截图，连同日志一起发给作者。")
+        pause()
+
+
+def main() -> None:
+    args = [a.lower() for a in sys.argv[1:]]
+    try:
+        if "--menu" in args:
+            menu()
+        elif "--card-only" in args:
+            menu_write_card(auto=True)
+            pause()
+        elif "--logs" in args:
+            menu_logs()
+            pause()
+        else:
+            run_all()
+    except SystemExit:
+        return
+    except Exception as e:
+        print(f"\n  [X] 出了点问题：{e}")
+        print("      请把这段文字截图，连同日志一起发给作者。")
         pause()
 
 

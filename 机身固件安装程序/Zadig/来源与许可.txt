@@ -1,0 +1,18 @@
+Zadig 2.9（便携单文件，免安装）
+==============================
+
+用途：给 GX85 / GX80 的 USB 服务接口（USB ID 04DA:2370）绑定 WinUSB 驱动，
+      让上游中文安装器可以通过 libusb 与相机通信。Windows 只需做一次。
+
+官方来源：https://github.com/pbatard/libwdi/releases/download/v1.5.1/zadig-2.9.exe
+发布项目：https://github.com/pbatard/libwdi （release v1.5.1，2024-06-13）
+文件大小：5,334,088 B
+SHA-256 ：4ecaa95df3da3621486a043aef8b3050b8bafe7c901402871e816229ef82039b
+
+本目录同时附上游原样许可文件：
+  COPYING        GNU General Public License v3（Zadig 主许可）
+  COPYING-LGPL   GNU Lesser General Public License v3（libwdi 库）
+  AUTHORS        原作者名单
+
+Zadig 是第三方开源工具，按 GPLv3 原样分发，未做任何修改；
+与 NOVA 固件、松下公司均无关。
