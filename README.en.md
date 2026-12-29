@@ -1,50 +1,193 @@
-# NOVA b527 Chinese Custom Firmware (GX85 / GX80)
+# NOVA b527 Chinese Custom Firmware · Panasonic Lumix GX85 / GX80
 
-Chinese custom fork of NOVA for Panasonic LUMIX GX80 / GX85 / GX7 Mark II. **Camera firmware v1.3 only** — v1.2 is not supported. Current release: **v5.02 (2026-12-29)**.
+> **✅ Confirmed working on a real camera**: v5.02 (2026-12-29) has been confirmed working on real GX85 / GX80 hardware. Supports **DMC-GX80 / GX85 / GX7 Mark II**, camera firmware **v1.3 only** (no v1.2, no `NOVA12.BIN`). SD-card payload only: remove the card to return to stock firmware; nothing inside the camera is modified.
 
-v5.02 focuses on menu motion and left/right key interaction: smooth sliding highlight on settings pages, no extra full-screen trailing frame on toggles, and a fix for stutter when rapidly tapping Left/Right on Grain strength, Highlight Diffusion Filter (HDF) and Date stamp in the Fine-tune page. Relative to v5.01 only `src/menu.c` changed; fonts, LUTs and native trampoline are untouched. **v5.02 has not been confirmed on a real camera yet** — host simulation, band/pixel assertions and regression tests only.
+This repository is a **Chinese custom and feature-extension branch** of the upstream English [NOVA](https://github.com/frxncyyy/nova) (**v1.0.0 / 2026-12-02**, referred to below as "upstream"). It is not a translation-only fork: on top of the shared loader API level 1 it rebuilds the Chinese UI and on-demand font pack, rewrites the grain/light-effect system, the high-bitrate video system, fine-tuning interaction and cache/prefetch pipeline, and fixes multiple stutters and state-machine edge cases present in rapid operation. **Current sole release: v5.02 (2026-12-29, 21 card-root files).**
 
-## Repository layout
+**Comparison baseline**: upstream `NOVA-1.0.0.zip` (1,267,168 B, 9 card files, SHA-256 `844a89cff973cfb0728ef96784239b20aaf9ec9bffdf9740c5217d0f8461cc8c`, built 2026-12-02). Both share loader API level 1, but the card file set and memory layout differ — **never mix files from the two**.
+
+---
+
+## 1. Positioning & Compatibility
+
+| Dimension | Upstream English NOVA v1.0.0 | This Chinese fork v5.02 |
+|---|---|---|
+| Nature | English community firmware, marked pre-release | Chinese custom + self-developed extension branch (b527 → v5.02) |
+| Bodies / firmware | GX80 / GX85 / GX7 Mark II, camera 1.2 / 1.3 | Same bodies, camera **v1.3 only** (1.2 retired from v4.74) |
+| Card files | 9 (`GX80LDR.BIN`, NOVA12/13, NOVALANG, THEME2UI, THEMEDCW, NOVALUTS, NOVA-MANIFEST.json, README) | **21** (adds `NOVAZH2.BIN`, `NOVALUTS.IDX`, `LUT01..11.GX3`, Chinese LUT name tables, checksum lists, shutter sound; removes language & S9 theme packs) |
+| Main payload | `NOVA13.BIN` 637,020 B | `NOVA13.BIN` **577,420 B** (smaller, frees RAM for caches and Chinese) |
+| Languages | English + full IT/DE/FR/ES, partial others | **Chinese / English**, on-demand font pack, safe English fallback |
+| First install | Upstream cross-platform Installer + Remove NOVA | Bundled **Chinese GUI installer** (`EDTmagiclab/nova-zh-cn` v1.1.1) + one-click Chinese helper; pull card for stock |
+| Source | Upstream repository | Full payload source, installer source, LUT tool, per-version research reports and full SHA manifest here |
+
+---
+
+## 2. Complete Numbered List of Upgrades vs Upstream NOVA
+
+Grouped by **Grain & light effects → Video & playback limits → Fine-tuning & imaging → Smoothness → Chinese UI & LUT → Installation & verification**. Smoothness figures come from Unicorn ARM / PC debug simulators and host regressions on this fork's own v4.69/v4.70 baselines (upstream was not timed under the same scripts, so no invented "X% faster than upstream" claims); v5.02 is confirmed working on real hardware.
+
+### A. Grain & film light-effect system (1–10)
+
+1. **Explicit grain levels**: upstream `Film default / Off / Low / Standard / High`; this fork removes the ambiguous `Film default` for explicit **`Off / Low / Standard / High`** (`cfg.grain=0..3` + `grain_ver=1` migration).
+2. **Collapsible grain-strength submenu**: the three flat rows become one `Grain strength >` row opening a 1/3 submenu (Strength / Grain tone / Colour grain); config keys unchanged.
+3. **Real colour dye grain**: adds cyan/magenta/yellow dye-cloud **Colour grain** layered over luma grain, instead of monochrome fine grain or the camera's Rough grain.
+4. **Positive / negative grain tone**: Positive puts grain in highlights with lighter midtones; Negative puts grain in shadows/midtones with cleaner highlights; pure black and white stay clean.
+5. **HDF highlight diffusion (4 levels)**: `Off / Low / Standard / High`, decoupled from grain strength.
+6. **Collapsible Halation group (JPEG photos only)**: toggle + Amount (3) + Range (3) + Diffusion (3) + Colour (3) for red-orange highlight halos.
+7. **Date stamp system**: `Off / 7-segment / Dot matrix`, 3 colours (Amber / Orange-red / White), 2 formats (`'YY MM DD` / `YYYY年MM月DD日`), fixed bottom-right with live preview.
+8. **Greyed-out rows & cursor skip**: when grain is Off, dependent rows grey out and ↑/↓ skip them.
+9. **Thumb-2 assembly + single-pass fusion** (v4.70): hand-written Thumb-2 hot loops (3×3 convolution row, noise hash row) plus fused chroma+luma band pass and a bit-exact BT.601 algebraic simplification. Unicorn Cortex-A7 16 MP dynamic instruction estimate **1,381.0M → 1,131M (−18.1%; luma −18.7%, chroma −15.9%)**, byte-identical output on 18/18 + 24/24 tests. Instruction count, not camera milliseconds.
+10. **Pause/resume grain inside full menus** (v4.65): no background grain computation or hook reinstall (historically 30–45 ms) while a full menu is open; resumes once on close or on entering Peek, where the live effect remains visible.
+
+### B. Video system & playback limitations (11–19)
+
+11. **True 4K30 125M** (v4.87): found the NTSC body's correct quality ID **`0x25`** (`0x24` gets written back as `0x28`, i.e. 4K24); 8 copies → QL_SET → br_apply → patch removal. Real recording: `3840×2160 / 29.97 fps / 114.42 Mbps / PANA QFH`. Hidden-quality menu order: Camera menu → 4K 30p 125M → FHD 60p/30p/24p 200M ALL-I → FHD 60p/30p/24p 100M → FHD 60p/30p/24p 50M.
+12. **Upstream core video features retained & hardened**: Open gate 4:3 24p (3328×2496 24p), true 4K 24p (24.00p crop / 23.98p / 24.00p full width), Synchro Scan (0.1 Hz steps, live dial tuning in Peek), high-bitrate playback header fix (accepts both `1e 00 00 00` and `1e 00 03 00 <rate>`).
+13. **Hidden-quality state machine hardening** (v4.88/v4.89): generation checks on queued jobs, recording guards, patch teardown only after restore setters, 500 ms retry on failed enqueue; removed the MP4 `S+0x15c==5` dependency; Chinese pack load retries every 500 ms.
+14. **Fixed blank drive-mode icons at boot** (v4.99 → v5.00/v5.01): root cause was `pstyle_names_enable()`'s LK3 trampoline clobbering caller `r12` (`ip`). Rewrote `pstyle_tr2`/`pstyle_tr3` to save/restore r0–r4, r6, r12, lr; confirmed fixed on real hardware. v5.01 also removed v4.99's startup key guard, which caused 30 s dead keys when powering on in playback.
+15. **Separate video / still NR & sharpness**: four `Enhance detail / sharpness` levels and four `Noise reduction strength` levels on the Video page, isolated from Photo via `video_guard`.
+16. **Video playback limits (hard boundaries)**:
+    - **4K150 / 4K200 banned** — stopped-recording hang (v4.80) and cold-boot hang at 4K200.
+    - **No 4K24 125M**; **200M exists only as native FHD ALL-Intra** (60p/30p/24p).
+    - **Wait a few seconds after recording before in-camera playback** of hidden-quality clips.
+    - **Set Hidden quality back to Camera menu before power-off.**
+    - **4K30 125M in-camera playback not separately confirmed**: files record correctly; verify playback on your own body.
+17. **Synchro Scan chip limitation** (inherited): status chip hides the LUT name while Synchro Scan is active (known display boundary, not a fault).
+18. **Reset NOVA settings blocked while recording** (v4.88).
+19. **Smooth highlight & rapid value keys on Video page** (v5.02): settings pages glide; rapid Left/Right on NR or sharpness no longer triggers full-screen redraws.
+
+### C. Fine-tuning & imaging controls (20–30)
+
+20. **One-tap Fine-tune**: button on the home film card (or `FN1`) opens a 7-row pure-options view with no section bars or side curve card — grain, HDF, date stamp, halation, tone tuner and colour mixer.
+21. **Fine-tune rapid Left/Right stutter fixed** (v5.02, latest focus): previously the highlight spring finished visually in ~160–200 ms but `hl_moving()` waited 400–460 ms of invisible tail motion, so quick Left/Right triggered `hl_cancel()` → 10-band full redraw. Now ≤2 px from target counts as settled, and pure Left/Right on `FL_LOCAL` rows redraws only locally — **Date stamp 10 → 4 bands, Grain 4, HDF 3**; non-local theme options still redraw fully; Dial remains navigation.
+22. **Unambiguous 4-level sharpness**: upstream `Default / Low / Medium / Max` was confusing ("Default" wasn't weakest, "Low" already added +3). Both Photo and Video now use **`Weakest (body -5, gain 52) / Default (camera, no register write) / Strong (+5, gain 228) / Max (beyond +5, gain 255)`**, `img_ver=2` migration preserving prior gain, new installs default to "Default". Affects JPEG/live view only — **RAW is untouched**. Use Weakest/Default for high ISO or astro.
+23. **Dual 4-level noise reduction**: `NR 0 / NR 4 (Default) / NR 8 / NR 12` for both stills and video; `NR 0` is below the camera menu's -5 floor and experimental.
+24. **15-axis rear-LCD colour calibration**: brightness/contrast/saturation/temperature/tint/midtone + RGB Gain/Offset/Saturation (−50..+50), 24-patch sRGB chart + 16-step grey ramp, saved as `lcdc0..lcdc14` in `NOVA.CFG`. Approximate implementation; hardware writes not calibrated axis by axis.
+25. **Tone tuner / Colour mixer**: contrast, shadows, highlights, levels and saturation/hue for 8 colour bands on any style.
+26. **M-mode exposure compensation on by default** (`cfg.ecm=1`), auto-migrated; only reclaims the capability bit NOVA itself set.
+27. **Focus peaking boost** (boot-apply fix v4.68): 5 sensitivity levels + "Suppress ISO raise" + 6 custom hardware VOU highlight colours, zero CPU overhead.
+28. **Level size** (boot-apply fix v4.68): Stock / Compact / Mini + optional black background removal.
+29. **Custom shutter sound & shutdown splash**: `SHUTTER.WAV` or `SHUTTER1..5.WAV`, 4 volumes, instant audition; `SPLASH.BIN` (≤38,912 B) with adjustable hold time.
+30. **Photo Style toggles always on** (v4.93): `Cinelike D/V in Photo Style` and `L.Monochrome D in Photo Style` removed from the Photo page (1/10 → 1/8); old `cinelike=0` / `lmonod=0` keys ignored as unknown.
+
+### D. Smoothness & menu animation (31–42)
+
+31. **Peek cache expanded 29 → 53 slots** (v4.69/v4.72): upstream re-reads the SD card on first pass (film tables 2,187 B each, `.GX3` for LUTs) and the 29-slot cache thrashed between films and LUTs. Moved 29 slots to `.far` (free main RAM 39.3 KB → 78.7 KB), then expanded to **53 slots** (FAR 29 + main RAM 24×1641 = 39,384 B) while preserving the full Chinese pack.
+32. **±2 neighbour prefetch (80 ms)** around the current preview entry.
+33. **Whole-page idle prewarm (150 ms)** (v4.73): 26-film sweep, 51 round trips — v4.70 baseline **26 full FC-MISS on first pass** → v4.72 1 initial miss → **v4.73 0 SD misses entering Peek**; LUT 13 / film 26 entries all CB-HIT.
+34. **Prewarm on long-press Fn2 / PLAY direct-to-Peek** (v4.91): those paths skip the full page, so v4.72/v4.73 prewarm never ran. `open_peek()` now warms the active list and the overlaid table. Host A/B (20 rapid taps): LUT apply-frame SD misses **8/10 → 0/10**, film **4/4 → 0/4**, 0 misses across 18 timing combinations.
+35. **No writes during compact preview + 2.5 s autosave quiet window** (v4.66/v4.72): upstream wrote `NOVA.NEW` after ~1 s of menu idle (write + readback verify = 3 SD ops), landing between taps. Now menu idle/debounce **1.0 s → 2.5 s**, and compact preview **never writes `NOVA.NEW`** (autosave events = 0); normal save happens on exit.
+36. **Grain suspended inside full menus**: debug logs show `GRAIN_SET = 0` while opening/moving; menu grain edits are `suspended skip`; one apply on close.
+37. **`FL_LOCAL` deferred coalescing + row-level redraw**: value shows immediately; expensive engine/LUT rebuild coalesces after **140 ms** idle (≤300 ms during hold), forced on release/exit; changed row + value strip only, independent toast strip, fewer dirty bands, full-pixel hash.
+38. **Compact preview band clipping**: first frame full screen, then only bands 64..334 (3 fewer composites/hashes per step); byte-identical output.
+39. **Spring-animated highlight on settings pages** (v5.02): 700/105 spring; only `SC_PAGE`, while home / Live LUT cursor / page switches / pickers / menu open-close stay instant; jumps directly on multi-row, scroll or overlay moves; any non-navigation input settles immediately with one full redraw.
+40. **Removed dead `knob[]` spring** (v5.02): toggle changes show completely on the first frame, then only the 2 toast bands.
+41. **Touch misfire fix & inertia tuning**: per-frame `ui_hits_relist` hit-region sync, removed redundant page-turn/bounce animation, inertia decay 330 → 230 ms, zero RAM increase.
+42. **Real render progress pumping**: worker calls `ovl_progress_pump()` at every 10% step (10 cells × 60 px).
+
+### E. Chinese UI, status display & LUT (43–50)
+
+43. **On-demand Chinese font pack**: `NOVAZH2.BIN` (~788 strings / 605 chars / 6 sizes) + `cn/src/cn.c`, safe English fallback, 500 ms reload retry.
+44. **11 menu themes + 54 icons**: Cloud / Mint / Sky / Peach / Lavender / Teal / Black / Rose / Sand / Ocean / Plum, 54 2-bit 4-level 28×28 icons, circular icon bases, opaque cards; wallpaper and card-usage widgets removed.
+45. **Status chip shows both film + Live LUT names** (v4.92/v4.98): upstream-derived 176×28 chip truncated the film name with an ellipsis; expanded to **304×24**, LUT names localised, **all 70 films × 87 LUTs = 6,090 combinations shown with 0 truncation** (widest 277 px).
+46. **6-line beginner "Import guide"** on the Live LUT page top bar (v4.94–v4.96), plus `.CUB` wording throughout the import dialog: 8.3 filename rules, `LUTS\NAMES.TXT` Chinese alias format, backup warning because import deletes source `.CUB`.
+47. **11 preset card-root LUTs + Chinese name chart**: `LUT01..11.GX3`, with `LUT中文名-对照表.txt` and `LUT07-11-说明.txt`; removed Fuji FP-100C / Polaroid / X-T3 series from the Live LUT list; kept `V-Log to 709 / V-Log L V-Gamut / V-Log L lift`.
+48. **Bundled LUT Importer v2** (`NOVA-LUT一键导入工具/`): Windows zero-dependency GUI, sniffs `.cube` / `.3dl` / `.spi3d` / `.csp` / `.mga` / `.m3d` / 1D / bare text by content, normalises to 8.3 uppercase 3D `.CUB`, lets you edit short name, Chinese display name and input base before writing, updates `LUTS\NAMES.TXT` and removes stale `.GXC` caches.
+49. **"Update firmware & WiFi transfer" page** (v4.97/v4.99): QR removed, replaced with full-width `https://github.com/zxy-10/lumix-gx85-by-xhs-amobai`; companion Wi-Fi APK in `WiFi传图APP-影渡GX85/`.
+50. **Removed the 4.5 s warning-style HUD note** on delayed look apply (v4.90); the normal themed status chip is unaffected.
+
+### F. Installation, verification & openness (51–54)
+
+51. **Chinese GUI installer + one-click helper**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled with full source; double-click `机身固件安装程序/一键开始.bat` for health check, installer launch, v5.02 card write and per-file verification.
+52. **Strict v1.3-only gates**: `verify_v13.py` rejects FW=12; v5.02 `_end 0x901a84`, free 36,220 B, gcap 9,728 B (floor 8,192), far_free 960; `mkv13` 626/0; host animation 15/15, regressions 22/22 ×2 deterministic.
+53. **Full byte-exact checksums**: 100 package SHA-256 entries, 10 card SHA-1 + 10 card SHA-256 entries, repository-wide `MANIFEST-GITHUB-SHA256.txt`.
+54. **Fully open source**: complete card source (`src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`), installer source, LUT tool, per-version reports and previews; `.gitattributes * -text` prevents line-ending corruption.
+
+### Features intentionally NOT included (honest boundaries)
+
+This is **not** a strict superset of upstream: no S9 full settings menu (145 items + My Menu), no camera native menu themes (`THEME2UI.BIN` / `THEMEDCW.BIN`), no multi-language pack (`NOVALANG.BIN`), no upstream Installer / Remove NOVA, no 1080p USB Webcam app. Two P2 issues remain: failure-diagnosis text suppressed when a deferred apply runs after menu close/boot; a pending Live LUT can be dropped by subsequent cross-page operations (details in `v5.02-发布包/发布说明.txt`). `.cube` LUTs are not prewarmed and may read the card once on first switch.
+
+---
+
+## 3. Support the Developer
+
+This firmware takes real work: reverse-engineering native trampolines, hand-writing Thumb-2 grain assembly, and chasing menu stutters through both simulators and real hardware. **If NOVA got you a few good shots, consider buying the developer a coffee** — your support funds the next build and testing.
+
+**Where to find the support / donation menu**:
+
+1. Boot into NOVA and switch to the last tab, **`System` (系统)** (ⓘ icon);
+2. Scroll to the very last item, **`★ Support the developer` (赞赏, star icon)** — directly **below "Update firmware & WiFi transfer" (更新固件及WiFi传图)**;
+3. Press `SET` / Right or tap it: a full-screen page shows the **412×412 radial (sunburst) reward code** on the left (not a standard QR grid — scan with the matching app), with "If NOVA got you a few good shots, buy the developer a coffee. Support funds the next build." and `by xhs: A墨白` on the right;
+4. Press `Fn2` or tap "Back" to return.
+
+Support is **completely voluntary and changes no firmware behaviour**. A GitHub Star or sharing the guide with other GX85 users helps just as much.
+
+---
+
+## 4. Repository Layout
 
 | Path | Purpose |
 |---|---|
-| `NOVA-b527-v5.02-发布包-20261229.zip` | Original complete release archive (includes historical research reports and UI previews) |
-| `v5.02-发布包/卡内文件/` | **The 21 files to copy to the SD card root** (next to `DCIM`) |
-| `v5.02-发布包/校验/` | Full package SHA-256 manifest + 10 card-root SHA-1 / SHA-256 checksums |
+| `NOVA-b527-v5.02-发布包-20261229.zip` | Original full release archive (all 34 research reports and 39 previews) |
+| `v5.02-发布包/卡内文件/` | **21 files to copy to the SD card root** (alongside `DCIM`) |
+| `v5.02-发布包/校验/` | Full package SHA-256 + 10 card SHA-1 / SHA-256 checksum lists |
 | `v5.02-发布包/源码/NOVA-b527-v5.02-完整源码-20261229.zip` | Complete source (main `c4572e4`) |
-| `v5.02-发布包/README.txt`, `发布说明.txt`, `安装说明.txt` | Release notes, changelog, install & verification guide |
-| `机身固件安装程序/` | Chinese body firmware installer + installer source, beginner one-click helper and illustrated guide |
-| `NOVA-LUT一键导入工具/` | Convert any common text LUT to firmware-standard `.CUB`, customize Chinese display names, write to card |
-| `WiFi传图APP-影渡GX85/` | Android Wi-Fi photo-transfer APK for GX85/GX80 + third-party licence notices |
-| `MANIFEST-GITHUB-SHA256.txt` | SHA-256 manifest covering every file in this repository |
+| `v5.02-发布包/README.txt`, `发布说明.txt`, `安装说明.txt` | Release notes, v4.74–v5.02 changelog, install & verification guide |
+| `机身固件安装程序/` | Chinese GUI installer, installer source, beginner helper & guide |
+| `NOVA-LUT一键导入工具/` | Any common text LUT → standard `.CUB` with custom Chinese display name |
+| `WiFi传图APP-影渡GX85/` | GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
+| `MANIFEST-GITHUB-SHA256.txt` | Byte-exact SHA-256 manifest of every file in this repo |
 
-## Install (card-root firmware, no flashing tool)
+---
 
-1. Back up existing `NOVA13.BIN`, `NOVAZH2.BIN`, `SHA1SUMS.TXT` and `SHA256SUMS.txt` from the card root (a full card backup is recommended).
-2. Copy all **21 files** from `v5.02-发布包/卡内文件/` to the SD card root, overwriting duplicates.
+## 5. Install (SD-card payload, no flashing tool)
+
+1. Back up existing `NOVA13.BIN`, `NOVAZH2.BIN`, `SHA1SUMS.TXT`, `SHA256SUMS.txt` (full card backup including `LUTS/` recommended).
+2. Copy all **21 files** from `v5.02-发布包/卡内文件/` to the SD card root, overwriting same names.
    - **From v5.01**: overwrite only `NOVA13.BIN`, `SHA1SUMS.TXT`, `SHA256SUMS.txt`; add `NOVAZH2.BIN` if missing.
-   - **From v4.98 or earlier**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists; copy all 21 files if the card is incomplete.
-3. Verify the 10 card-root files against `v5.02-发布包/校验/SHA256SUMS.txt` (10/10).
-4. Safely eject the card, reinsert it into the camera and power on.
+   - **From v4.98 or earlier**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists; copy all 21 if the card is incomplete.
+3. Verify 10 card-root files against `v5.02-发布包/校验/SHA256SUMS.txt` (10/10).
+4. Safely eject the card, insert into the camera, power on.
 
-**Leave untouched**: `NOVA.CFG` (your settings), `NOVA.RUN`, `NOVA.NEW`, `LUTS/`, photos and videos. This package **does not contain `NOVA12.BIN`**; move any leftover `NOVA12.BIN` to backup and never use it on v1.3.
+**Leave untouched**: `NOVA.CFG`, `NOVA.RUN`, `NOVA.NEW`, `LUTS/`, photos and videos. This package **does not include `NOVA12.BIN`**; move any leftover `NOVA12.BIN` off the card — it is for v1.2 only.
 
-## First-time install from stock firmware (requires body patch)
+### First-time install from stock (requires a one-time loader write)
 
-Full beginner instructions: `机身固件安装程序/小白操作指南.md`. Short version: upgrade the camera to official v1.3 → format the SD card in-camera and take one photo → double-click `机身固件安装程序/一键开始.bat`, choose **2** to launch the Chinese installer → when finished choose **3** to write and verify v5.02 to the card. The installer embeds upstream 1.1.1 card files, so **the last step is mandatory**.
+See `机身固件安装程序/小白操作指南.md` for the full beginner guide. Short version: update the camera to official v1.3 → format the SD card in-camera and take one photo → double-click `机身固件安装程序/一键开始.bat`, choose 【2】 to launch the Chinese installer → then choose 【3】 to write this repo's v5.02 files and verify them. The installer embeds upstream 1.1.1 card files, so **the last step is mandatory**.
 
-## Key checksums
+---
 
-- Release archive: `NOVA-b527-v5.02-发布包-20261229.zip`, 11,090,058 B, SHA-256 `e673b8d695fcbbaebbd96ff442d4cbfda0e248f59f15d696f5771da75c56831c`
-- Main payload: `NOVA13.BIN` 577,420 B, SHA-1 `67665af15139fece5b68f694356c77a183d64efc`, SHA-256 `a6d4e14ed5745a69f1c6fe0dd6dfd9d787ccc7fbdde66135546c299172cc8620`
-- Gates: `verify` PASS; `mkv13` 626/0; host motion 15/15, regression 22/22 ×2; `_end 0x901a84`, free 36,220 B, gcap 9,728 B (threshold 8,192), far_free 960
+## 6. Checksums & Verification
 
-## Red lines & limits
+| Item | Value |
+|---|---|
+| Package | `NOVA-b527-v5.02-发布包-20261229.zip`, 11,090,058 B, SHA-256 `e673b8d695fcbbaebbd96ff442d4cbfda0e248f59f15d696f5771da75c56831c` |
+| Main payload | `NOVA13.BIN` 577,420 B, SHA-1 `67665af15139fece5b68f694356c77a183d64efc`, SHA-256 `a6d4e14ed5745a69f1c6fe0dd6dfd9d787ccc7fbdde66135546c299172cc8620` |
+| Gates | `verify` PASS; `mkv13` 626/0; host animation 15/15, regressions 22/22 ×2; `_end 0x901a84`, free 36,220 B, gcap 9,728 B (floor 8,192), far_free 960 |
+| Hardware | **v5.02 confirmed working on a real camera** (2026-12-29) |
 
-- **Never use 4K150 / 4K200** (camera freezes); no 4K24 125M; 200M is native FHD ALL-Intra only; 4K30 125M in-camera playback unconfirmed.
-- v5.02 passed host simulation and gate checks only, **not real-camera retesting**. If the feel is off, roll back with the v5.01 release (do not use the deprecated v4.99 / v5.00).
-- Smooth highlight sliding applies only to settings pages; Home, Live LUT, page switches, pickers and menu open/close remain instant; multi-row/scroll/overlay jumps land immediately.
+```bash
+sha256sum -c MANIFEST-GITHUB-SHA256.txt          # whole repository
+sha256sum -c 校验/发布包-SHA256.txt              # inside v5.02-发布包/
+sha1sum -c SHA1SUMS.TXT && sha256sum -c SHA256SUMS.txt   # card root or 卡内文件/
+```
 
-## Licence
+---
 
-Firmware and tools follow the licences in their respective source trees. `WiFi传图APP-影渡GX85/` is a third-party binary APK **without app source**; its embedded LumaLink Apache-2.0 licence and trademark notice are in that directory's `第三方许可/`.
+## 7. Red Lines, Boundaries & Rollback
+
+- **Do not try 4K150 / 4K200** (hangs). No 4K24 125M; 200M only in native FHD ALL-Intra; 4K30 125M in-camera playback not separately confirmed.
+- **Wait a few seconds after recording before playback** of hidden-quality clips; **set Hidden quality back to Camera menu before power-off**.
+- Camera firmware **v1.3 only**; `NOVA12.BIN` retired — never mix 1.2 files.
+- Whole-page prewarm needs ~0.5–1 s on the LUT / film page; `.cube` and V-Log-base card LUTs are not prewarmed; powering off inside a preview may lose the last preview selection (normal exit saves).
+- LCD calibration is approximate; `NR 0` is experimental; use Weakest/Default sharpness for high ISO or astro.
+- Temporary stock UI: rename/remove card-root `GX80LDR.BIN`; reset defaults: `System → Reset NOVA settings` or delete `NOVA.CFG`.
+- **Rollback**: if v5.02 feels wrong, overwrite `NOVA13.BIN` (576,500 B / SHA-1 `c10a39e8…`) + its two checksum lists from the v5.01 package; **do not use retired v4.99 / v5.00**. Keep your `NOVA.CFG`, `LUTS/` and media.
+
+---
+
+## 8. Open Source Scope & Licence
+
+This repository opens the complete payload source (main `c4572e4`), the Chinese installer source (integrated from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1), the one-click helper, the LUT tool, per-version research reports and checksum lists. Firmware inherits upstream [NOVA](https://github.com/frxncyyy/nova) **MIT + Commons Clause** (no sales); third-party fonts, film sources and LUTs retain their own licences.
+
+`WiFi传图APP-影渡GX85/` is a **third-party binary APK with no App source**; its embedded LumaLink Apache-2.0 licence and Panasonic / LUMIX trademark notice are in that folder's `第三方许可/`. Decrypted Panasonic firmware images and the 1080p USB Webcam app are not included. Community firmware — flashing and card writes are at your own risk, and are unrelated to Panasonic.
