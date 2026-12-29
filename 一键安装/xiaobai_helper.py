@@ -1,68 +1,128 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GX85 / GX80 NOVA 一键刷完助手（Windows）。
+"""GX85 / GX80 NOVA v5.02 一键刷完助手（Windows，全程离线）。
 
-默认一条龙，全部中文提示，全程离线：
-  1. 校验上游中文安装器成品、本地 Zadig、本地松下官方 v1.3 固件，自动把官方固件备到「下载」
-  2. 需要时自动打开本地 Zadig 引导装 WinUSB 驱动
-  3. 启动上游中文安装器成品（NOVA-Installer.exe），按 5 阶段刷机身
-  4. 装完自动把本版 v5.02 卡内 21 个文件写入 SD 卡并逐个校验 SHA-256
+一次双击走完：
+  1. 校验安装器成品、Zadig、松下官方 v1.3 固件，并把官方固件备到「下载」
+  2. 等 SD 卡就绪
+  3. 自动检测相机 USB 服务接口 04DA:2370；缺 WinUSB 时自动打开本地 Zadig 并轮询到驱动就绪
+  4. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果
+  5. 安装成功后自动把本版 v5.02 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
 
-刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品，未改一行；
-本助手只负责把所需文件备齐并衔接最后写卡。不联网、不删照片和 NOVA.CFG。
-可用参数：--menu（传统四选一菜单）、--card-only（只写卡）、--logs（日志目录）。
+刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品；本助手只负责备齐文件、衔接驱动与最后写卡。
+不联网、不改上游成品、不删照片和 NOVA.CFG。
+高级参数：--menu（菜单）、--card-only（只写卡）、--logs（日志）、--help（帮助）。
 """
 from __future__ import annotations
 
 import ctypes
 import hashlib
+import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
+import traceback
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Optional
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
     pass
 
-BASE = Path(__file__).resolve().parent           # 一键安装/（自包含，不依赖其它目录）
+BASE = Path(__file__).resolve().parent           # 一键安装/（自包含）
 ZIP_FILE = BASE / "NOVA-Installer-1.1.1-windows-x64.zip"
-CARD_PKG = BASE / "NOVA-1.1.1.zip"
-SUMS_FILE = BASE / "SHA256SUMS-nova-zh-cn-1.1.1"
-# 卡内 21 个文件与校验清单都放在一键安装/ 内
-CARD_SOURCES = [
-    ("v5.02", BASE / "卡内文件"),
-]
-CARD_VERSION, CARD_SRC = next(
-    ((v, p) for v, p in CARD_SOURCES if p.is_dir()), ("未找到", None)
-)
+CARD_SRC = BASE / "卡内文件"
+CARD_MANIFEST = BASE / "校验" / "发布包-SHA256.txt"
+CARD_VERSION = "v5.02"
 
 LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
 EXTRACT_ROOT = LOCAL / "NOVA-GX85-Installer"
 EXTRACT_DIR = EXTRACT_ROOT / "NOVA-Installer"
 EXE = EXTRACT_DIR / "NOVA-Installer.exe"
-LOG_DIR = LOCAL / "NOVA Installer"
+BUNDLED_PY = EXTRACT_DIR / "engine" / "python" / "python.exe"
+HELPER_LOG_DIR = EXTRACT_ROOT / "logs"
+
+# 上游安装器把日志、进度和校准备份放在这里（见上游 EngineClient.cs 的 GX80_DATADIR）
+UPSTREAM_DATA = LOCAL / "NOVA Installer"
+UPSTREAM_LOGS = UPSTREAM_DATA / "logs"
+PROGRESS_FILE = UPSTREAM_DATA / "state" / "progress.json"
 
 ZADIG_EXE = BASE / "Zadig" / "zadig-2.9.exe"
 OFFICIAL_FW_ZIP = BASE / "松下官方固件" / "GX85_V13.zip"
 
 INSTALLER_SHA = "e065426ebadaea95293d3b68e4383ab80133cb9b52b0152362c47593c3ae1a52"
-CARD11_SHA = "5c6c0bf49b81287211b88107d53007292cfb6e01b8f827dd7f58c3d7b8619f12"
 ZADIG_SHA = "4ecaa95df3da3621486a043aef8b3050b8bafe7c901402871e816229ef82039b"
 OFFICIAL_ZIP_SHA = "08cc0abd0b9f52501877f51eb889195a96c9a4933cbce370d01fb69924400d34"
 OFFICIAL_BIN_SHA = "febb489d449e4a1c24696c3004822a6a458dc8a60416e57f8475556b57b0a070"
 OFFICIAL_BIN_SIZE = 75681792
 
-# 安装器放入的 1.1.1 旧文件，以及 v1.3-only 后退役的 NOVA12.BIN；仅移动备份，不删除
-LEGACY_FILES = ["NOVALANG.BIN", "NOVAZH.BIN", "THEME2UI.BIN", "THEMEDCW.BIN", "NOVA12.BIN"]
+# 安装器写入的上游 1.1.1 旧文件；写完归档到卡内 NOVA-旧版备份，不删除
+LEGACY_FILES = [
+    "NOVALANG.BIN", "NOVAZH.BIN", "THEME2UI.BIN", "THEMEDCW.BIN",
+    "NOVA12.BIN", "NOVA-MANIFEST.json",
+]
 # 属于用户个人设置/运行时文件，绝不覆盖
 KEEP_FILES = {"NOVA.CFG", "NOVA.RUN"}
+
+DRIVER_SERVICES = {"winusb", "libusb0", "libusbk"}
+CHUNK = 1 << 20
+HELPER_LOG_PATH: Optional[Path] = None
+
+
+class Tee:
+    """把屏幕输出同时写进日志文件；日志写失败不影响主流程。"""
+
+    def __init__(self, stream, fp):
+        self._stream = stream
+        self._fp = fp
+
+    def write(self, data):
+        self._stream.write(data)
+        try:
+            self._fp.write(data)
+        except Exception:
+            pass
+        return len(data)
+
+    def flush(self):
+        try:
+            self._stream.flush()
+        except Exception:
+            pass
+        try:
+            self._fp.flush()
+        except Exception:
+            pass
+
+    def isatty(self):
+        fn = getattr(self._stream, "isatty", None)
+        return bool(fn and fn())
+
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+
+def setup_logging() -> None:
+    global HELPER_LOG_PATH
+    try:
+        HELPER_LOG_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        path = HELPER_LOG_DIR / f"helper-{stamp}-{os.getpid()}.log"
+        fp = open(path, "a", encoding="utf-8")
+        sys.stdout = Tee(sys.stdout, fp)
+        sys.stderr = Tee(sys.stderr, fp)
+        HELPER_LOG_PATH = path
+    except Exception:
+        HELPER_LOG_PATH = None
 
 
 def line(char: str = "-", n: int = 66) -> None:
@@ -84,30 +144,51 @@ def ask(prompt: str) -> str:
 
 
 def pause() -> None:
-    ask("\n按回车继续...")
+    try:
+        ask("\n按回车继续...")
+    except SystemExit:
+        pass
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
+        for chunk in iter(lambda: f.read(CHUNK), b""):
             h.update(chunk)
     return h.hexdigest()
 
 
-def parse_sha256sums(path: Path) -> dict[str, str]:
-    out: dict[str, str] = {}
-    if not path.exists():
+def parse_sha256sums(path: Path) -> dict:
+    out = {}
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
         return out
-    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for raw in text.splitlines():
         m = re.match(r"^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$", raw)
         if m:
             out[m.group(2).strip()] = m.group(1).lower()
     return out
 
 
-def get_drives() -> list[str]:
-    return [f"{c}:\\" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.exists(f"{c}:\\")]
+# --------------------------------------------------------------------------- Windows 磁盘 / 卡
+
+
+def get_drives() -> list:
+    try:
+        mask = ctypes.windll.kernel32.GetLogicalDrives()
+    except Exception:
+        return [f"{c}:\\" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if os.path.exists(f"{c}:\\")]
+    return [f"{chr(65 + i)}:\\" for i in range(26) if mask & (1 << i)]
+
+
+def is_system_drive(root: str) -> bool:
+    system = os.environ.get("SystemDrive", "C:").upper()
+    return root[:2].upper() == system[:2]
 
 
 def volume_label(drive: str) -> str:
@@ -121,7 +202,7 @@ def volume_label(drive: str) -> str:
         return "(未知)"
 
 
-def free_space(drive: str) -> tuple[int, int]:
+def free_space(drive: str) -> tuple:
     free = ctypes.c_ulonglong(0)
     total = ctypes.c_ulonglong(0)
     try:
@@ -139,29 +220,35 @@ def gb(n: int) -> str:
     return f"{n / (1024 ** 3):.1f} GB" if n else "未知"
 
 
-def find_cards() -> list[dict]:
-    """只认根目录下有 DCIM 的盘（相机格式化后的 SD 卡标志）。"""
+def find_cards() -> list:
+    """只认根目录下有 DCIM 的盘（相机格式化后的 SD 卡标志），且绝不选系统盘。"""
     cards = []
     for d in get_drives():
-        dcim = Path(d) / "DCIM"
-        if dcim.is_dir():
-            total, free = free_space(d)
-            cards.append({
-                "drive": d,
-                "label": volume_label(d),
-                "total": total,
-                "free": free,
-                "has_loader": (Path(d) / "GX80LDR.BIN").is_file(),
-                "has_cfg": (Path(d) / "NOVA.CFG").is_file(),
-            })
+        if is_system_drive(d):
+            continue
+        try:
+            if not (Path(d) / "DCIM").is_dir():
+                continue
+        except OSError:
+            continue
+        total, free = free_space(d)
+        try:
+            dtype = ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(d))
+        except Exception:
+            dtype = 0
+        cards.append({
+            "drive": d,
+            "label": volume_label(d),
+            "total": total,
+            "free": free,
+            "removable": dtype == 2,
+            "has_loader": (Path(d) / "GX80LDR.BIN").is_file(),
+            "has_cfg": (Path(d) / "NOVA.CFG").is_file(),
+        })
     return cards
 
 
-def show_cards(cards: list[dict]) -> None:
-    if not cards:
-        print("  [!] 没有找到 SD 卡。请先把相机里的 SD 卡插入电脑读卡器，")
-        print("      并确认卡根目录有 DCIM 文件夹（相机格式化并拍过一张照就会有）。")
-        return
+def show_cards(cards: list) -> None:
     print("  编号  盘符   卷标            容量 / 剩余       状态")
     for i, c in enumerate(cards, 1):
         state = "已装过 NOVA" if c["has_loader"] else "未装 NOVA"
@@ -170,376 +257,708 @@ def show_cards(cards: list[dict]) -> None:
         print(f"   {i}.    {c['drive']:<5}  {c['label'][:14]:<15}  {gb(c['total'])} / {gb(c['free']):<9}  {state}")
 
 
-def pick_card(cards: list[dict]) -> dict | None:
-    if not cards:
-        return None
-    if len(cards) == 1:
-        c = cards[0]
-        print(f"\n  只找到一张卡：{c['drive']}（{c['label']}）")
-        ans = ask("  就是这张卡吗？输入 YES 确认（其它任意键取消）：").upper()
-        return c if ans == "YES" else None
-    ans = ask("\n  请输入 SD 卡编号（输入 0 取消）：")
-    if not ans.isdigit() or not (1 <= int(ans) <= len(cards)):
-        return None
-    c = cards[int(ans) - 1]
-    ans = ask(f"  即将写入 {c['drive']}（{c['label']}），确认输入 YES：").upper()
-    return c if ans == "YES" else None
+def pick_card(cards: list) -> Optional[dict]:
+    show_cards(cards)
+    while True:
+        ans = ask(f"  请输入要写入的 SD 卡编号（1-{len(cards)}，输入 0 取消）：")
+        if ans.isdigit():
+            i = int(ans)
+            if i == 0:
+                return None
+            if 1 <= i <= len(cards):
+                c = cards[i - 1]
+                print(f"  已选择：{c['drive']}（{c['label']}）")
+                return c
+        print("  输入不对，请重新输入。")
+
+
+def removable_without_dcim() -> list:
+    out = []
+    try:
+        for d in get_drives():
+            if is_system_drive(d):
+                continue
+            dtype = ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(d))
+            if dtype == 2 and not (Path(d) / "DCIM").is_dir():  # DRIVE_REMOVABLE
+                out.append(d)
+    except Exception:
+        pass
+    return out
+
+
+def wait_for_card(message: str, timeout: int = 180) -> Optional[dict]:
+    if message:
+        print("  " + message)
+    print("  助手会自动检测 SD 卡，检测到就继续，不需要按键...")
+    deadline = time.time() + timeout
+    warned_other = False
+    while True:
+        cards = find_cards()
+        if cards:
+            if len(cards) == 1 and cards[0]["removable"]:
+                c = cards[0]
+                print(f"  [OK] 找到 SD 卡：{c['drive']}（{c['label']}，{gb(c['total'])}）")
+                return c
+            if len(cards) == 1:
+                print("  [!] 只检测到一个带 DCIM 的固定磁盘（不是可移动读卡器），为防写错，请人工确认。")
+            return pick_card(cards)
+        if not warned_other:
+            others = removable_without_dcim()
+            if others:
+                print(f"  [!] 检测到可移动盘 {'、'.join(others)}，但根目录没有 DCIM 文件夹；")
+                print("      可能还没在相机里格式化并拍过照（见指南第 2 步）。")
+                warned_other = True
+        if time.time() >= deadline:
+            ans = ask("\n  还没有检测到 SD 卡。按回车继续等，输入 Q 退出：").upper()
+            if ans == "Q":
+                return None
+            deadline = time.time() + timeout
+        time.sleep(1)
+
+
+def safe_eject(card: dict) -> bool:
+    """写完卡后像上游安装器一样安全弹出；失败不报错，由调用方提示手动弹出。"""
+    drive = card["drive"][:2]
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+             f"(New-Object -comObject Shell.Application).Namespace(17).ParseName('{drive}').InvokeVerb('Eject')"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+        )
+    except Exception:
+        pass
+    for _ in range(10):
+        if not os.path.isdir(card["drive"]):
+            return True
+        time.sleep(0.5)
+    return False
+
+
+# --------------------------------------------------------------------------- 安装器解压
+
+
+def extraction_ok() -> bool:
+    required = [
+        EXE,
+        BUNDLED_PY,
+        EXTRACT_DIR / "engine" / "gx80inst" / "__main__.py",
+        EXTRACT_DIR / "engine" / "data" / "targets.json",
+        EXTRACT_DIR / "engine" / "data" / "nova" / "NOVA-1.1.1.zip",
+    ]
+    return all(p.is_file() for p in required)
 
 
 def ensure_extracted() -> bool:
-    if EXE.is_file() and (EXTRACT_DIR / "engine" / "python" / "python.exe").is_file():
+    if extraction_ok():
         return True
     if not ZIP_FILE.is_file():
         print(f"  [X] 找不到安装包：{ZIP_FILE}")
         return False
     print("  首次使用：正在解压中文安装器到用户目录（约 80 MB，稍等）...")
-    EXTRACT_ROOT.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    tmp = EXTRACT_ROOT / f".extract-{os.getpid()}"
     try:
+        EXTRACT_ROOT.mkdir(parents=True, exist_ok=True)
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
         with zipfile.ZipFile(ZIP_FILE) as z:
-            z.extractall(EXTRACT_ROOT)
+            for name in z.namelist():
+                parts = Path(name).parts
+                if name.startswith("/") or name.startswith("\\") or ".." in parts:
+                    raise zipfile.BadZipFile(f"压缩包内含非法路径：{name}")
+            z.extractall(tmp)
+        src = tmp / "NOVA-Installer"
+        if not (src / "NOVA-Installer.exe").is_file() or not (src / "engine" / "python" / "python.exe").is_file():
+            raise RuntimeError("解压后缺少安装器主程序或自带 Python")
+        old = EXTRACT_ROOT / f".old-{os.getpid()}"
+        if EXTRACT_DIR.exists():
+            try:
+                EXTRACT_DIR.replace(old)
+            except OSError:
+                shutil.rmtree(EXTRACT_DIR, ignore_errors=True)
+        src.replace(EXTRACT_DIR)
+        shutil.rmtree(old, ignore_errors=True)
+        shutil.rmtree(tmp, ignore_errors=True)
     except Exception as e:
+        shutil.rmtree(tmp, ignore_errors=True)
         print(f"  [X] 解压失败：{e}")
+        print("      请检查 C 盘剩余空间，或重新完整下载仓库后再试。")
         return False
-    print(f"  解压完成，用时 {time.time() - t0:.1f} 秒。位置：{EXTRACT_DIR}")
-    return EXE.is_file()
+    if not extraction_ok():
+        print("  [X] 解压后文件不完整，请检查磁盘空间后重试。")
+        return False
+    print(f"  解压完成，用时 {time.time() - t0:.1f} 秒。")
+    return True
 
 
-def check_installer() -> None:
-    print("\n【1】中文安装器完整性")
-    if not ZIP_FILE.is_file():
-        print(f"  [X] 缺少 {ZIP_FILE.name}")
-        return
-    h = sha256_file(ZIP_FILE)
-    print(f"  SHA-256：{h}")
-    if h == INSTALLER_SHA:
-        print("  [OK] 与上游 EDTmagiclab/nova-zh-cn v1.1.1 官方值一致，未损坏。")
+# --------------------------------------------------------------------------- 卡内文件校验与写入
+
+
+def card_payload() -> tuple:
+    """从发布包校验清单读出 21 个卡内文件的官方 SHA-256，并逐个核对本地源文件。"""
+    if not CARD_SRC.is_dir():
+        return None, [f"缺少目录：{CARD_SRC}"]
+    pkg = parse_sha256sums(CARD_MANIFEST)
+    expected = {k[len("卡内文件/"):]: v for k, v in pkg.items() if k.startswith("卡内文件/")}
+    if not expected:
+        return None, [f"校验清单缺失或为空：{CARD_MANIFEST}"]
+    problems = []
+    present = {p.name for p in CARD_SRC.iterdir() if p.is_file()}
+    for name in sorted(expected):
+        p = CARD_SRC / name
+        if not p.is_file():
+            problems.append(f"缺少 卡内文件/{name}")
+        elif sha256_file(p) != expected[name]:
+            problems.append(f"校验不符 卡内文件/{name}")
+    for name in sorted(present - set(expected)):
+        problems.append(f"校验清单未列出的文件 卡内文件/{name}")
+    if problems:
+        return None, problems
+    return [(name, expected[name], CARD_SRC / name) for name in sorted(expected)], []
+
+
+def _is_upstream_readme(path: Path) -> bool:
+    try:
+        with open(path, "rb") as f:
+            head = f.read(80)
+        return bool(re.match(rb"^NOVA\s+\d+\.\d+", head))
+    except OSError:
+        return False
+
+
+def _fsync_write(path: Path, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def _atomic_copy(src: Path, dst: Path, expected: str) -> None:
+    """先写临时文件并 fsync，校验通过后原子改名，最后再从目标读回核对。"""
+    tmp = dst.with_name(dst.name + ".NOVATMP")
+    try:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+        h = hashlib.sha256()
+        with open(src, "rb") as fi, open(tmp, "wb") as fo:
+            while True:
+                chunk = fi.read(CHUNK)
+                if not chunk:
+                    break
+                fo.write(chunk)
+                h.update(chunk)
+            fo.flush()
+            os.fsync(fo.fileno())
+        if h.hexdigest() != expected:
+            raise OSError(f"源文件校验不符（{h.hexdigest()[:12]}…）")
+        try:
+            os.replace(tmp, dst)
+        except PermissionError:
+            try:
+                os.chmod(dst, stat.S_IWRITE)
+            except OSError:
+                pass
+            os.replace(tmp, dst)
+    finally:
+        try:
+            if tmp.exists():
+                tmp.unlink()
+        except OSError:
+            pass
+    if sha256_file(dst) != expected:
+        raise OSError("写入卡后读回校验不符（读卡器接触不良或卡有坏块）")
+
+
+def write_card(card: dict, payload: list) -> bool:
+    root = Path(card["drive"])
+    if not root.is_dir():
+        print(f"  [X] SD 卡 {card['drive']} 不见了，请重新插好后重试。")
+        return False
+    need = sum(src.stat().st_size for _, _, src in payload)
+
+    # 写入前先实测写权限，尽早发现写保护
+    probe = root / ".nova_write_test"
+    try:
+        _fsync_write(probe, b"NOVA")
+        probe.unlink()
+    except OSError as e:
+        print(f"  [X] 无法写入 {card['drive']}：{e}")
+        print("      SD 卡可能锁了写保护、已满，或读卡器只读；解除后重试。")
+        return False
+
+    total, free = free_space(card["drive"])
+    if free and free < need * 2 + 16 * 1024 * 1024:
+        print(f"  [!] 卡上剩余空间 {gb(free)}，可能不足（建议至少 {gb(need * 2 + 16 * 1024 * 1024)}）。")
+        if ask("  仍要继续吗？输入 YES：").upper() != "YES":
+            return False
+
+    # 上游安装器会顺手写入 1.1.1 的旧文件，以及 v1.3-only 已退役的 NOVA12.BIN；移动到备份目录
+    stale = []
+    for name in LEGACY_FILES:
+        p = root / name
+        if p.is_file():
+            stale.append(p)
+    readme = root / "README.txt"
+    if readme.is_file() and _is_upstream_readme(readme):
+        stale.append(readme)
+    if stale:
+        bak = root / "NOVA-旧版备份" / time.strftime("%Y%m%d-%H%M%S")
+        try:
+            bak.mkdir(parents=True, exist_ok=True)
+            for p in stale:
+                shutil.move(str(p), str(bak / p.name))
+            print(f"  已把上游旧文件 {len(stale)} 个归档到 NOVA-旧版备份\\{bak.name}（未删除）")
+        except OSError as e:
+            print(f"  [!] 归档旧文件失败（不影响写入）：{e}")
+
+    print(f"  正在写入并校验 {len(payload)} 个文件（不会动照片、视频、LUT 和 NOVA.CFG）...")
+    written = 0
+    skipped = 0
+    failed = []
+    for name, expected, src in payload:
+        if name in KEEP_FILES:
+            continue
+        dst = root / name
+        try:
+            if dst.is_file() and sha256_file(dst) == expected:
+                skipped += 1
+                continue
+            _atomic_copy(src, dst, expected)
+            written += 1
+        except Exception as e:
+            failed.append(name)
+            print(f"  [X] {name} 写入失败：{e}")
+    if failed:
+        print(f"  [X] 有 {len(failed)} 个文件失败：{', '.join(failed)}")
+        print("      可能是卡接触不良、坏块或写保护。重新插卡后运行 一键开始.bat --card-only 重试，或换一张卡。")
+        return False
+
+    print("  正在从卡上逐个复核 SHA-256 ...")
+    bad = []
+    for name, expected, _ in payload:
+        try:
+            if sha256_file(root / name) != expected:
+                bad.append(name)
+        except OSError:
+            bad.append(name)
+    if bad:
+        print(f"  [X] 复核失败：{', '.join(bad)}。请重新插卡后再试，或换一张卡。")
+        return False
+
+    total_n = len(payload)
+    if written == 0:
+        print(f"  [OK] 卡上已经是 {CARD_VERSION}，{total_n}/{total_n} 个文件全部一致。")
     else:
-        print("  [X] 校验值与官方不符！请勿运行，重新下载或检查文件。")
-    if CARD_PKG.is_file():
-        h2 = sha256_file(CARD_PKG)
-        print(f"  配套卡内包：{'[OK] 官方值一致' if h2 == CARD11_SHA else '[X] 校验不符'}")
-
-
-def check_zadig() -> bool:
-    print("\n【2】WinUSB 驱动工具（本地自带 Zadig 2.9）")
-    if not ZADIG_EXE.is_file():
-        print(f"  [X] 缺少 {ZADIG_EXE.name}。请重新完整下载仓库，不要只下载单个文件。")
-        return False
-    h = sha256_file(ZADIG_EXE)
-    if h != ZADIG_SHA:
-        print(f"  [X] Zadig 校验不符（{h[:12]}…），请重新下载仓库。")
-        return False
-    print("  [OK] 已自带官方 Zadig 2.9（5.1 MB，SHA-256 校验通过，免安装）。")
+        print(f"  [OK] 写入 {written} 个、无需重写 {skipped} 个；{total_n}/{total_n} 个文件全部校验通过。")
     return True
 
 
-def check_firmware() -> bool:
-    print("\n【3】松下官方 v1.3 固件（本地自带，自动备到「下载」文件夹）")
-    if not OFFICIAL_FW_ZIP.is_file():
-        print(f"  [X] 缺少 {OFFICIAL_FW_ZIP.name}。请重新完整下载仓库。")
-        return False
-    if sha256_file(OFFICIAL_FW_ZIP) != OFFICIAL_ZIP_SHA:
-        print("  [X] 官方固件压缩包校验不符，请重新下载仓库。")
-        return False
+# --------------------------------------------------------------------------- USB 驱动
+
+
+def usb_status() -> tuple:
+    """返回 (状态, 原始行)。状态：ready / present（04DA:2370 在但驱动不对）/ other / absent / unknown。"""
+    script = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        "$d=Get-PnpDevice -PresentOnly | Where-Object { $_.InstanceId -like 'USB\\VID_04DA*' };"
+        "if($d){foreach($x in @($d)){"
+        "$svc=(Get-PnpDeviceProperty -InstanceId $x.InstanceId -KeyName 'DEVPKEY_Device_Service').Data;"
+        "Write-Output ('{0}|{1}|{2}' -f $x.InstanceId,$x.Status,$svc)}}"
+    )
     try:
-        with zipfile.ZipFile(OFFICIAL_FW_ZIP) as z:
-            data = z.read("GX85_V13.bin")
-    except Exception as e:
-        print(f"  [X] 官方固件压缩包损坏：{e}")
-        return False
-    if len(data) != OFFICIAL_BIN_SIZE or hashlib.sha256(data).hexdigest() != OFFICIAL_BIN_SHA:
-        print("  [X] 官方固件内部 bin 校验不符，请重新下载仓库。")
-        return False
-    downloads = Path.home() / "Downloads"
-    dst = downloads / "GX80_V13.bin"
-    try:
-        downloads.mkdir(parents=True, exist_ok=True)
-        if not dst.is_file() or sha256_file(dst) != OFFICIAL_BIN_SHA:
-            dst.write_bytes(data)
-        print(f"  [OK] 已自动备好松下官方 v1.3：{dst}")
-        print("       （GX85 / GX80 / GX7M2 固件字节相同，安装器会用它做原始输入）")
-    except Exception as e:
-        print(f"  [X] 写入「下载」文件夹失败：{e}")
-        return False
-    return True
-
-
-def check_cards() -> list[dict]:
-    print("\n【4】SD 卡")
-    cards = find_cards()
-    show_cards(cards)
-    return cards
-
-
-def usb_ready() -> bool:
-    try:
-        out = subprocess.check_output(
-            ["powershell", "-NoProfile", "-Command",
-             "(Get-PnpDevice -PresentOnly | Where-Object { $_.DeviceID -match 'VID_04DA&PID_2370' } | Measure-Object).Count"],
-            text=True, timeout=8, stderr=subprocess.DEVNULL,
-        ).strip()
-        return out.isdigit() and int(out) > 0
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=12,
+        )
     except Exception:
-        return False
+        return "unknown", []
+    if r.returncode != 0 and not (r.stdout or "").strip():
+        return "unknown", []
+    rows = []
+    for raw in (r.stdout or "").splitlines():
+        parts = raw.strip().split("|")
+        if len(parts) >= 3 and "VID_04DA" in parts[0].upper():
+            rows.append({"id": parts[0].strip(), "status": parts[1].strip(), "service": parts[2].strip()})
+    target = [x for x in rows if "PID_2370" in x["id"].upper()]
+    for x in target:
+        if x["status"].upper() == "OK" and x["service"].lower() in DRIVER_SERVICES:
+            return "ready", rows
+    if target:
+        return "present", rows
+    if rows:
+        return "other", rows
+    return "absent", rows
 
 
-def check_usb() -> None:
-    print("\n【5】相机 USB 服务连接（04DA:2370）")
-    if usb_ready():
-        print("  [OK] 已检测到相机服务接口 04DA:2370。")
-    else:
-        print("  [!] 暂时没检测到。用服务模式开机后，本助手会自动打开本地 Zadig 装驱动。")
-
-
-def ensure_zadig_driver() -> bool:
-    """一条龙流程：USB 未就绪时自动打开本地 Zadig 并手把手引导。"""
-    if usb_ready():
-        print("\n  [OK] 相机 USB 服务接口已就绪，不需要再装驱动。")
-        return True
-    print("\n" + "=" * 66)
-    print("  现在装 WinUSB 驱动（只需要做一次，工具已在本文件夹里）")
-    print("=" * 66)
-    print("  1. 相机取出电池 10 秒 → 装回 → 转盘拨到 P → 关机")
-    print("  2. 按住【回放 + AF/AE LOCK + 右方向键】不放，开机，然后松手")
-    print("     （已经做过区域解锁的相机，正常开机即可）")
-    print("  3. 用原装 USB 数据线把相机直插电脑")
-    print("  4. 本助手正在打开本地 Zadig，请在窗口里：")
-    print("        Options → 勾选 List All Devices")
-    print("        下拉框选 USB ID 为 04DA 2370 的设备")
-    print("        右侧目标驱动选 WinUSB → 点 Install Driver")
-    print("  5. 装完回到本窗口，按回车继续")
+def launch_zadig() -> bool:
     try:
         subprocess.Popen([str(ZADIG_EXE)], cwd=str(ZADIG_EXE.parent))
-        print(f"\n  已打开：{ZADIG_EXE}")
-    except Exception as e:
-        print(f"  [!] 自动打开 Zadig 失败：{e}，请手动双击 {ZADIG_EXE}")
-    ask("\n  装好 WinUSB 驱动后，回到这里按回车继续...")
-    if usb_ready():
-        print("  [OK] 相机 USB 服务接口已就绪。")
         return True
-    print("  [!] 还没检测到相机服务接口。可以再试一次，或看《小白操作指南.md》报错表。")
+    except Exception as e:
+        print(f"  [X] 无法自动打开 Zadig：{e}。请手动双击 {ZADIG_EXE} 并按下面步骤操作。")
+        return False
+
+
+def ensure_driver() -> bool:
+    """自动轮询 USB 服务接口；相机没连/没进服务模式就等，需要装驱动时自动打开本地 Zadig。"""
+    print("\n[3/4] 相机连接与 WinUSB 驱动")
+    zadig_started = False
+    last_state = None
+    t_state = time.time()
+    while True:
+        state, _rows = usb_status()
+        if state == "ready":
+            print("  [OK] 相机服务接口 04DA:2370 已就绪，WinUSB 驱动正常。")
+            return True
+        if state != last_state:
+            last_state = state
+            t_state = time.time()
+            if state == "absent":
+                print("  [!] 还没检测到相机服务接口。请现在这样开机：")
+                print("      转盘拨到 P → 关机 → 按住【回放 + AF/AE LOCK + 右方向键】不放开机（已区域解锁则正常开机）")
+                print("      → 用原装数据线直插电脑（不要经过 Hub）。助手每 2 秒自动检测，不用按键。")
+            elif state == "other":
+                print("  [!] 检测到松下相机 USB，但不是服务接口：通常是没有按三键组合开机。")
+                print("      请关机后按住【回放 + AF/AE LOCK + 右方向键】开机；助手会自动继续检测。")
+            elif state == "unknown":
+                print("  [!] 暂时读不到 USB 状态，助手会继续重试；也可以看指南第 4 步手动打开 Zadig。")
+            elif state == "present":
+                print("  [!] 已找到相机服务接口 04DA:2370，但还没绑定 WinUSB 驱动。")
+                if not zadig_started:
+                    if launch_zadig():
+                        print("      已打开本地 Zadig，请在窗口里：")
+                        print("        1) Options → 勾选 List All Devices")
+                        print("        2) 下拉框选 USB ID 为 04DA 2370 的设备")
+                        print("        3) 右边目标驱动选 WinUSB → 点 Install Driver")
+                        print("      装好后不用回黑窗口按键，助手会自动检测到并继续。")
+                    zadig_started = True
+        wait_limit = 180 if state == "present" else 120
+        if time.time() - t_state > wait_limit:
+            ans = ask("\n  相机还没就绪。按回车继续等，输入 Q 退出：").upper()
+            if ans == "Q":
+                return False
+            t_state = time.time()
+            last_state = None
+        time.sleep(1.2)
+
+
+# --------------------------------------------------------------------------- 上游安装器
+
+
+def latest_engine_log_since(t0: datetime) -> Optional[Path]:
+    if not UPSTREAM_LOGS.is_dir():
+        return None
+    candidates = []
+    for p in UPSTREAM_LOGS.glob("*.log"):
+        try:
+            st = p.stat()
+            if st.st_mtime >= t0.timestamp() - 2:
+                candidates.append((st.st_mtime, p))
+        except OSError:
+            pass
+    return max(candidates)[1] if candidates else None
+
+
+def install_outcome(t0: datetime) -> tuple:
+    """核对本次运行结果：installed / removed / failed。以 progress.json 为准，日志兜底。"""
+    try:
+        data = json.loads(PROGRESS_FILE.read_text(encoding="utf-8"))
+        last = data.get("_last") or {}
+        ts = datetime.fromisoformat(str(last.get("time", "")))
+        fresh = ts >= t0 - timedelta(seconds=10)
+        if fresh and last.get("done") and last.get("step") == "installation complete":
+            return "installed", "progress"
+        if fresh and last.get("step") == "nova removed":
+            return "removed", "progress"
+    except Exception:
+        pass
+    log = latest_engine_log_since(t0)
+    if log is not None:
+        try:
+            text = log.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        if "region / video restrictions" in text:
+            return "installed", "log"
+        if "nova removed" in text or "NOVA was removed" in text:
+            return "removed", "log"
+    return "failed", None
+
+
+def run_installer_gui() -> bool:
+    print("\n[4/4] 启动上游中文安装器（刷机身）")
+    if not extraction_ok():
+        print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
+        return False
+    print("  安装器窗口马上弹出。请按窗口里的中文提示走完 5 个阶段（Connect → Back up → Update 1 → Update 2 → Finish）。")
+    print("  看到 All done 后关闭安装器窗口；助手会自动检查结果并继续，不用在黑窗口按任何键。")
+    t0 = datetime.now()
+    try:
+        proc = subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
+    except Exception as e:
+        print(f"  [X] 启动安装器失败：{e}")
+        return False
+    while proc.poll() is None:
+        time.sleep(0.5)
+    print("  安装器窗口已关闭，正在核对安装结果...")
+    outcome, _src = install_outcome(t0)
+    if outcome == "installed":
+        print("  [OK] 安装器已成功完成。")
+        return True
+    if outcome == "removed":
+        print("\n  [提示] 你在安装器里选择了 Remove NOVA（卸载），这次不会写 v5.02 卡内文件。")
+        print("         机身已按安装器提示恢复原厂固件；SD 卡请按安装器提示处理。")
+        return False
+    print("  [X] 安装器没有走到最后（可能中途取消、报错或窗口被提前关闭）。")
+    print("      为安全起见，这次不会写 SD 卡。按安装器里的提示处理后，重新双击 一键开始.bat 即可；")
+    print("      已刷好的部分不会重复刷，安装器会自动接着做。")
+    log = latest_engine_log_since(t0)
+    if log is not None:
+        print(f"      本次安装器日志：{log}")
     return False
 
 
-def menu_check() -> None:
-    title("安装前体检")
-    check_installer()
-    check_zadig()
-    check_firmware()
-    check_cards()
-    check_usb()
-    print("\n体检结束。全部打 [OK] 后即可开始。")
+# --------------------------------------------------------------------------- 文件检查
 
 
-def menu_launch(auto: bool = False) -> bool:
-    title("启动上游中文安装器成品（NOVA-Installer.exe）")
-    check_installer()
+def preflight() -> Optional[list]:
+    """校验本地必备文件并把官方固件备到「下载」；通过返回卡内文件列表，失败返回 None。"""
+    print("\n[1/4] 检查安装文件")
+    errors = []
+
+    def check_file(path: Path, expected: str, label: str) -> bool:
+        if not path.is_file():
+            errors.append(f"缺少{label}：{path}")
+            return False
+        h = sha256_file(path)
+        if h != expected:
+            errors.append(f"{label} 校验不符（文件损坏或被改动）：{path.name}")
+            return False
+        print(f"  [OK] {label}")
+        return True
+
+    check_file(ZIP_FILE, INSTALLER_SHA, "中文安装器 1.1.1 成品")
+    check_file(ZADIG_EXE, ZADIG_SHA, "Zadig 2.9 驱动工具")
+    if check_file(OFFICIAL_FW_ZIP, OFFICIAL_ZIP_SHA, "松下官方固件 v1.3 压缩包"):
+        try:
+            with zipfile.ZipFile(OFFICIAL_FW_ZIP) as z:
+                data = z.read("GX85_V13.bin")
+            if len(data) != OFFICIAL_BIN_SIZE or sha256_bytes(data) != OFFICIAL_BIN_SHA:
+                errors.append("官方固件内部 GX85_V13.bin 校验不符")
+            else:
+                downloads = Path.home() / "Downloads"   # 上游安装器按 ~/Downloads/GX80_V13.bin 查找
+                dst = downloads / "GX80_V13.bin"
+                need = True
+                if dst.is_file() and dst.stat().st_size == len(data):
+                    try:
+                        need = sha256_file(dst) != OFFICIAL_BIN_SHA
+                    except OSError:
+                        need = True
+                if need:
+                    downloads.mkdir(parents=True, exist_ok=True)
+                    tmp = dst.with_name(dst.name + ".tmp")
+                    _fsync_write(tmp, data)
+                    os.replace(tmp, dst)
+                print(f"  [OK] 官方固件已备好：{dst}")
+        except Exception as e:
+            errors.append(f"官方固件处理失败：{e}")
+
+    payload, problems = card_payload()
+    if problems:
+        errors.extend(problems)
+    else:
+        print(f"  [OK] {CARD_VERSION} 卡内 {len(payload)} 个文件与校验清单一致")
+
+    if errors:
+        print("\n  [X] 文件检查未通过：")
+        for e in errors:
+            print("      - " + e)
+        print("      请重新完整下载整个仓库（不要只下载单个文件），再双击 一键开始.bat。")
+        return None
+    return payload
+
+
+# --------------------------------------------------------------------------- 流程
+
+
+def run_all() -> bool:
+    """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.02。"""
+    title("GX85 / GX80 · NOVA v5.02 一键刷完")
+    print("  全程离线；机身由上游中文安装器刷写，装完自动写入本版 v5.02 卡内文件。")
+    print("  四条红线：")
+    print("    1. 电池充满；刷机中绝不断电、拔电池、关机、拔 USB 线。")
+    print("    2. 相机问「是否更新固件」时，等电脑提示开始更新后再点「是」。")
+    print("    3. 选 SD 卡时看清盘符和卷标，不要选系统盘。")
+    print("    4. 不要按 Fn1 + Fn2 开机。")
+
+    payload = preflight()
+    if payload is None:
+        return False
     if not ensure_extracted():
         return False
-    if not EXE.is_file():
-        print("  [X] 安装器主程序缺失。")
+
+    print("\n[2/4] 准备 SD 卡")
+    card = wait_for_card("请把 SD 卡（在相机里格式化并拍过一张照）插入电脑读卡器。", timeout=120)
+    if card is None:
+        print("  [X] 没有 SD 卡，已退出。插好卡后重新双击 一键开始.bat 即可。")
         return False
-    print("\n  即将启动 EDTmagiclab/nova-zh-cn 1.1.1 中文 GUI 成品，未改一行。")
-    print("  红线：刷写过程中相机绝对不能断电、拔电池、关机或拔 USB 线！")
-    if not auto:
-        ans = ask("  已经准备好满电电池和 USB 线了吗？输入 YES 启动：").upper()
-        if ans != "YES":
-            print("  已取消。")
-            return False
-    try:
-        subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
-    except Exception as e:
-        print(f"  [X] 启动失败：{e}")
+
+    if not ensure_driver():
+        print("  [X] 相机还没就绪，已退出。插好相机后重新双击 一键开始.bat 即可。")
         return False
-    print("  已打开安装器窗口。按中文界面 5 个阶段（Connect → Back up → Update 1 → Update 2 → Finish）走完。")
-    ask(f"\n  最后一屏 5 个阶段全绿、显示 All done 后，回到这里按回车，自动把 {CARD_VERSION} 写进 SD 卡...")
+
+    if not run_installer_gui():
+        return False
+
+    print("\n[写卡] 把 v5.02 写入 SD 卡")
+    card = wait_for_card(
+        "安装器最后一步会自动把 SD 卡安全弹出。请把 SD 卡从电脑拔出，再重新插回读卡器（或把读卡器拔下重插）。",
+        timeout=300,
+    )
+    if card is None:
+        print("  [X] 没检测到 SD 卡，暂未写入 v5.02。")
+        print("      重新插卡后运行 一键开始.bat --card-only 即可补写，不用重刷机身。")
+        return False
+    if not write_card(card, payload):
+        print("      修好后运行 一键开始.bat --card-only 可以重试，不用重刷机身。")
+        return False
+
+    if safe_eject(card):
+        print("  SD 卡已安全弹出：拔下插回相机，开机即可。")
+    else:
+        print("  请手动安全弹出 SD 卡（任务栏右下角 U 盘图标 → 弹出），再插回相机。")
+    print("\n" + "=" * 66)
+    print("  全部完成！插回 SD 卡 → 相机开机，看到中文菜单 + v5.02 手感和菜单就是装好了。")
+    print("=" * 66)
     return True
 
 
-def menu_write_card(auto: bool = False) -> None:
-    title(f"把 {CARD_VERSION} 中文固件写进 SD 卡（安装器完成后做这一步）")
-    if CARD_SRC is None or not CARD_SRC.is_dir():
-        print("  [X] 找不到任何发布包的卡内文件目录。")
-        return
-    # 优先用发布包自带的全量 SHA-256 清单，保证每个文件都对得上官方值
-    pkg_sums = parse_sha256sums(BASE / "校验" / "发布包-SHA256.txt")
-    sums = {k[len("卡内文件/"):]: v for k, v in pkg_sums.items() if k.startswith("卡内文件/")}
-    sums.update(parse_sha256sums(CARD_SRC / "SHA256SUMS.txt"))
-    files = sorted(p for p in CARD_SRC.iterdir() if p.is_file() and p.name not in KEEP_FILES)
-    print(f"  待写入：{len(files)} 个文件（跳过 NOVA.CFG / NOVA.RUN，保留你的个人设置）")
-    _ver = re.search(r"(\d+)\.(\d+)", CARD_VERSION)
-    if _ver and tuple(int(x) for x in _ver.groups()) >= (4, 92):
-        print(f"  注意：{CARD_VERSION} 仅支持机身固件 v1.3，不再携带 NOVA12.BIN；")
-        print("        卡根残留的旧 NOVA12.BIN 会自动移入备份目录。")
-    print("  你的照片、视频、LUTS 文件夹不会被删除或覆盖。")
-    need = sum(p.stat().st_size for p in files)
-    cards = find_cards()
-    show_cards(cards)
-    if auto and len(cards) == 1:
-        card = cards[0]
-        print(f"\n  自动选中唯一 SD 卡：{card['drive']}（{card['label']}）")
-    else:
-        card = pick_card(cards)
+def run_card_only() -> bool:
+    title(f"只写 SD 卡 · NOVA {CARD_VERSION}（以后升级 / 补写）")
+    payload, problems = card_payload()
+    if problems:
+        print("\n  [X] 卡内文件检查未通过：")
+        for e in problems:
+            print("      - " + e)
+        print("      请重新完整下载仓库。")
+        return False
+    print(f"  [OK] {CARD_VERSION} 卡内 {len(payload)} 个文件与校验清单一致。")
+    print("  这个模式不需要连接相机、不需要运行安装器、不会碰机身固件。")
+    card = wait_for_card("请把 SD 卡插入电脑读卡器。", timeout=180)
     if card is None:
-        print("  已取消，未改动 SD 卡。")
-        return
-    if card["free"] and card["free"] < need * 2:
-        print(f"  [!] 卡上剩余空间 {gb(card['free'])}，可能不足，建议至少 {gb(need * 2)}。")
-        if ask("  仍要继续吗？输入 YES：").upper() != "YES":
-            return
-    root = Path(card["drive"])
-
-    # 把 1.1.1 旧文件和退役的 NOVA12.BIN 移到备份目录（不删除）
-    stale = [root / n for n in LEGACY_FILES if (root / n).is_file()]
-    if stale:
-        bak = root / "NOVA-旧版备份" / time.strftime("%Y%m%d-%H%M%S")
-        bak.mkdir(parents=True, exist_ok=True)
-        for p in stale:
-            shutil.move(str(p), str(bak / p.name))
-        print(f"  已把 {len(stale)} 个旧文件移动到：{bak}（{', '.join(p.name for p in stale)}）")
-
-    print("\n  正在复制并逐个校验 SHA-256 ...")
-    bad = []
-    for p in files:
-        dst = root / p.name
-        try:
-            shutil.copy2(p, dst)
-            actual = sha256_file(dst)
-            expected = sums.get(p.name, sha256_file(p))
-            if actual != expected:
-                bad.append(p.name)
-                print(f"  [X] {p.name} 校验不符")
-            else:
-                print(f"  [OK] {p.name}")
-        except Exception as e:
-            bad.append(p.name)
-            print(f"  [X] {p.name} 写入失败：{e}")
-
-    if bad:
-        print(f"\n  [!] 有 {len(bad)} 个文件失败：{', '.join(bad)}。请重新插卡再试一次。")
-        return
-    print(f"\n  [完成] {CARD_VERSION} 已写入并全部校验通过。")
-    print("  接下来：安全弹出 SD 卡 → 插回相机 → 开机。")
-    print(f"  验证：NOVA 菜单里应能看到中文界面与 {CARD_VERSION} 的新特性。")
-    print("  临时关掉 NOVA：开机时按住 DISP；彻底关掉：拔卡或删除卡根 GX80LDR.BIN。")
+        print("  [X] 没有 SD 卡，已退出。")
+        return False
+    if not write_card(card, payload):
+        return False
+    if safe_eject(card):
+        print("  SD 卡已安全弹出：拔下插回相机，开机即可。")
+    else:
+        print("  请手动安全弹出 SD 卡，再插回相机。")
+    return True
 
 
-def menu_logs() -> None:
-    title("排障日志与帮助")
-    print(f"  日志目录：{LOG_DIR}")
-    if LOG_DIR.is_dir():
-        logs = sorted(LOG_DIR.rglob("*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for p in logs[:8]:
+def show_logs() -> None:
+    title("日志与反馈")
+    print(f"  安装器数据目录：{UPSTREAM_DATA}")
+    logs = []
+    for d in (UPSTREAM_LOGS, HELPER_LOG_DIR):
+        if d.is_dir():
+            for p in d.glob("*.log"):
+                if p.is_file():
+                    logs.append(p)
+    logs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    if logs:
+        print("  最近的日志：")
+        for p in logs[:10]:
             print(f"    {time.strftime('%Y-%m-%d %H:%M', time.localtime(p.stat().st_mtime))}  {p}")
-        if logs:
-            if ask("\n  用资源管理器打开日志目录吗？（y/N）：").lower() == "y":
-                try:
-                    os.startfile(str(LOG_DIR))
-                except Exception:
-                    pass
     else:
-        print("  还没有日志目录（说明安装器还没运行过）。")
+        print("  还没有日志（说明还没运行过安装）。")
     print("\n  出问题先看《小白操作指南.md》最后一节「常见报错对照表」。")
-
-
-def run_all() -> None:
-    """默认一条龙：备齐所有离线文件 → 装驱动 → 跑上游成品安装器 → 自动写 v5.02 卡内文件。"""
-    title("GX85 / GX80 · NOVA v5.02 一键刷完")
-    print("  全程离线，不需要另外下载任何工具或固件。")
-    print("  刷机身用的是上游 EDTmagiclab/nova-zh-cn 1.1.1 中文 GUI 成品，未改一行；")
-    print("  本助手只负责备齐文件、引导驱动、并在装完后自动写入本版 v5.02。")
-    print("\n  ★ 四条红线（违反了可能变砖）：")
-    print("    1. 刷机过程中相机绝不断电、拔电池、关机、拔 USB 线；电池充满。")
-    print("    2. 相机问「是否更新固件」时，没等电脑说 Start the update 之前不要按「是」。")
-    print("    3. 选 SD 卡时看清盘符和卷标，别选到系统盘。")
-    print("    4. 不要按 Fn1 + Fn2 开机（那是工厂校准模式）。")
-    print("\n  现在开始，按屏幕中文提示走即可。")
-
-    check_installer()
-    check_zadig()
-    check_firmware()
-    if not ensure_extracted():
-        pause()
-        return
-
-    for _ in range(3):
-        cards = find_cards()
-        if cards:
-            show_cards(cards)
-            break
-        print("\n  [!] 没找到 SD 卡。请先在相机里格式化 SD 卡并拍一张照，再把卡插入电脑读卡器。")
-        ask("  插好后按回车重新检测（直接回车退出）...")
-    else:
-        print("  [X] 始终没找到 SD 卡，先退出。")
-        pause()
-        return
-
-    if not ensure_zadig_driver():
-        pause()
-        return
-    if not menu_launch(auto=True):
-        pause()
-        return
-    menu_write_card(auto=True)
-    print("\n" + "=" * 66)
-    print("  全部完成！安全弹出 SD 卡 → 插回相机 → 开机即可。")
-    print(f"  中文菜单 + {CARD_VERSION} 新特性，就是装好了。")
-    print("=" * 66)
-    pause()
+    if ask("\n  打开日志目录吗？（y/N）：").lower() == "y":
+        target = logs[0].parent if logs else UPSTREAM_DATA
+        try:
+            target.mkdir(parents=True, exist_ok=True)
+            os.startfile(str(target))
+        except Exception as e:
+            print(f"  打不开目录：{e}")
 
 
 def menu() -> None:
     title("GX85 / GX80 · NOVA 中文安装助手（高级菜单）")
     while True:
         print("\n  请选择要做的事：")
-        print("    [1] 安装前体检（安装包、Zadig、官方固件、SD 卡、USB 连接）")
-        print("    [2] 启动中文版机身安装器（上游成品 GUI）")
-        print(f"    [3] 装完后：把 {CARD_VERSION} 写进 SD 卡并校验")
-        print("    [4] 查看排障日志目录")
+        print("    [1] 开始完整安装 / 重装 / 卸载（体检 → 驱动 → 上游安装器 → 写卡）")
+        print(f"    [2] 只写 SD 卡（把 {CARD_VERSION} 写进卡并校验，不连相机）")
+        print("    [3] 查看排障日志")
         print("    [0] 退出")
         print()
         choice = ask("  输入数字回车：")
         try:
             if choice == "1":
-                menu_check()
+                run_all()
             elif choice == "2":
-                menu_launch()
+                run_card_only()
             elif choice == "3":
-                menu_write_card()
-            elif choice == "4":
-                menu_logs()
+                show_logs()
             elif choice == "0":
                 return
             else:
-                print("  没听懂，请输入 0~4。")
+                print("  输入不对，请输入 0~3。")
                 continue
         except SystemExit:
             return
         except Exception as e:
             print(f"  [X] 出了点问题：{e}")
-            print("      请把这段文字截图，连同日志一起发给作者。")
+            if HELPER_LOG_PATH:
+                print(f"      日志：{HELPER_LOG_PATH}")
         pause()
+
+
+USAGE = """用法（一般直接双击 一键开始.bat 即可）：
+  一键开始.bat               一键完整流程：检查文件 → 驱动 → 上游安装器 → 写 v5.02 卡
+  一键开始.bat --card-only   只把 v5.02 写入 SD 卡（以后升级 / 补写，不连相机）
+  一键开始.bat --menu        高级菜单
+  一键开始.bat --logs        查看日志目录
+  一键开始.bat --help        显示本帮助"""
 
 
 def main() -> None:
     args = [a.lower() for a in sys.argv[1:]]
+    if "--help" in args or "-h" in args:
+        print(USAGE)
+        return
+    setup_logging()
     try:
         if "--menu" in args:
             menu()
         elif "--card-only" in args:
-            menu_write_card(auto=True)
+            run_card_only()
             pause()
         elif "--logs" in args:
-            menu_logs()
+            show_logs()
             pause()
         else:
             run_all()
+            pause()
     except SystemExit:
+        return
+    except KeyboardInterrupt:
+        print("\n已取消。已写入的文件不会损坏；需要时重新双击 一键开始.bat。")
         return
     except Exception as e:
         print(f"\n  [X] 出了点问题：{e}")
-        print("      请把这段文字截图，连同日志一起发给作者。")
+        print("      请截图本窗口，连同日志一起反馈。")
+        if HELPER_LOG_PATH:
+            print(f"      助手日志：{HELPER_LOG_PATH}")
+        try:
+            with open(str(HELPER_LOG_PATH or os.devnull), "a", encoding="utf-8") as f:
+                f.write("\n" + traceback.format_exc())
+        except Exception:
+            pass
         pause()
 
 

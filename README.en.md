@@ -100,7 +100,7 @@ Grouped by **Grain & light effects → Video & playback limits → Fine-tuning &
 
 ### F. Installation, verification & openness (51–54)
 
-51. **Unmodified upstream Chinese GUI installer + fully offline one-click flow**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled verbatim (source in `开发资料/安装器源码/`), plus Zadig 2.9 and Panasonic's official v1.3 firmware. Double-click `一键安装/一键开始.bat`: it verifies SHA-256 hashes, stages the official firmware, opens local Zadig to guide WinUSB installation if needed, launches the Chinese GUI installer, and automatically writes + verifies all 21 v5.02 card files after **All done** — no internet, no menu numbers required.
+51. **Unmodified upstream Chinese GUI installer + fully offline one-click flow**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled verbatim (source in `开发资料/安装器源码/`), plus Zadig 2.9 and Panasonic's official v1.3 firmware. Double-click `一键安装/一键开始.bat`: it verifies all files → waits for the SD card → polls the camera's USB service interface `04DA:2370` every 2 seconds and opens local Zadig automatically when WinUSB is missing → launches the Chinese GUI installer → waits for the window to close and verifies this run's result → detects the re-inserted SD card, writes all 21 v5.02 card files, verifies each hash and ejects safely. No internet, no menu numbers, and no Enter key needed after installing the driver.
 52. **Strict v1.3-only gates**: `verify_v13.py` rejects FW=12; v5.02 `_end 0x901a84`, free 36,220 B, gcap 9,728 B (floor 8,192), far_free 960; `mkv13` 626/0; host animation 15/15, regressions 22/22 ×2 deterministic.
 53. **Full byte-exact checksums**: 100 package SHA-256 entries, 10 card SHA-1 + 10 card SHA-256 entries, repository-wide `MANIFEST-GITHUB-SHA256.txt`.
 54. **Fully open source**: complete card source (`src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`), installer source, LUT tool, per-version reports and previews; `.gitattributes * -text` prevents line-ending corruption.
@@ -133,7 +133,7 @@ The repo is split in two: **`一键安装/` holds only what installation needs (
 | Path | Purpose |
 |---|---|
 | `一键安装/` | **Sole install entry, 35 self-contained files** |
-| `一键安装/一键开始.bat` | **Double-click for the full offline one-click flow**: stage → driver → upstream installer → write & verify v5.02 |
+| `一键安装/一键开始.bat` | **Double-click for the full offline one-click flow**: check files → wait for card & driver → upstream installer → verify result → write & verify v5.02 |
 | `一键安装/小白操作指南.md` | Beginner guide, four red lines, installer 5-stage walkthrough, troubleshooting |
 | `一键安装/NOVA-Installer-1.1.1-windows-x64.zip` | Unmodified upstream `EDTmagiclab/nova-zh-cn` v1.1.1 Chinese GUI installer (bundled Python 3.12 + libusb) |
 | `一键安装/Zadig/`, `一键安装/松下官方固件/` | Zadig 2.9 + GPLv3 licences; Panasonic official v1.3 archive + checksums |
@@ -143,7 +143,7 @@ The repo is split in two: **`一键安装/` holds only what installation needs (
 | `开发资料/安装器源码/` | Complete source of the upstream Chinese installer |
 | `开发资料/NOVA-LUT一键导入工具/` | Any common text LUT → standard `.CUB` with custom Chinese display name |
 | `开发资料/WiFi传图APP-影渡GX85/` | GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
-| `MANIFEST-GITHUB-SHA256.txt` | Byte-exact SHA-256 manifest of every file in this repo |
+| `MANIFEST-GITHUB-SHA256.txt` | Byte-exact SHA-256 manifest of every repo file except the manifest itself |
 
 ---
 
@@ -160,7 +160,7 @@ The repo is split in two: **`一键安装/` holds only what installation needs (
 
 ### First-time install from stock (requires a one-time loader write)
 
-**Easiest path: open `一键安装/`, double-click `一键开始.bat` and follow the Chinese prompts — fully offline.** Zadig 2.9 and Panasonic's official v1.3 firmware are bundled in the same folder. The helper verifies SHA-256 hashes, stages the official firmware in Downloads, opens local Zadig to guide WinUSB installation if needed, launches the unmodified upstream 1.1.1 Chinese GUI installer, and after **All done** automatically writes + verifies all 21 v5.02 card files. That final card write **cannot be skipped** because the installer embeds upstream 1.1.1 card files. Full beginner guide: `一键安装/小白操作指南.md`. Card-write only: `一键开始.bat --card-only`; classic menu: `--menu`; logs: `--logs`.
+**Easiest path: open `一键安装/`, double-click `一键开始.bat` and follow the Chinese prompts — fully offline.** Zadig 2.9 and Panasonic's official v1.3 firmware are bundled in the same folder. The helper verifies SHA-256 hashes, stages the official firmware in Downloads, waits for the SD card, polls the camera interface `04DA:2370` every 2 seconds and opens local Zadig when WinUSB is missing (it continues by itself once the driver is ready), launches the unmodified upstream 1.1.1 Chinese GUI installer, waits for its window to close and verifies this run's result, then detects the re-inserted SD card and writes + verifies all 21 v5.02 card files (that final card write **cannot be skipped** because the installer embeds upstream 1.1.1 card files). If the installer is cancelled or fails, the helper does not touch the card. Full beginner guide: `一键安装/小白操作指南.md`. Card-write only: `一键开始.bat --card-only`; advanced menu: `--menu`; logs: `--logs`.
 
 ---
 
