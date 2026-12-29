@@ -21,6 +21,7 @@ import ctypes
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import stat
@@ -28,6 +29,7 @@ import subprocess
 import sys
 import time
 import traceback
+import unicodedata
 import zipfile
 from ctypes import wintypes
 from datetime import datetime, timedelta
@@ -81,20 +83,92 @@ CHUNK = 1 << 20
 HELPER_LOG_PATH: Optional[Path] = None
 
 
-class Tee:
-    """把屏幕输出同时写进日志文件；日志写失败不影响主流程。"""
+WIDTH = 72
+STEP_TOTAL = 5
+_START = time.time()
+_VT_OK = False
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+_TOKEN_COLORS = {"OK": "32", "!": "33", "X": "31", "提示": "33", "错误": "31"}
+_TOKEN_RE = re.compile(r"\[(OK|!|X|提示|错误)\]")
 
-    def __init__(self, stream, fp):
-        self._stream = stream
-        self._fp = fp
 
-    def write(self, data):
-        self._stream.write(data)
+def _enable_vt() -> bool:
+    """为当前控制台开启 ANSI 颜色；输出被重定向或老系统时返回 False（保持纯文本）。"""
+    if os.name != "nt":
+        return False
+    try:
+        k = ctypes.windll.kernel32
+        handle = k.GetStdHandle(-11)          # STD_OUTPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if not k.GetConsoleMode(handle, ctypes.byref(mode)):
+            return False
+        return bool(k.SetConsoleMode(handle, mode.value | 0x0004))  # ENABLE_VIRTUAL_TERMINAL_PROCESSING
+    except Exception:
+        return False
+
+
+def _paint(code: str, text: str) -> str:
+    return f"\x1b[{code}m{text}\x1b[0m" if _VT_OK else text
+
+
+def dwidth(text: str) -> int:
+    """终端显示宽度：中文/全角按 2 列算。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+
+
+def pad(text: str, width: int) -> str:
+    return text + " " * max(width - dwidth(text), 0)
+
+
+def center(text: str, width: int = WIDTH) -> str:
+    gap = max(width - dwidth(text), 0)
+    left = gap // 2
+    return " " * left + text + " " * (gap - left)
+
+
+def _set_console_title(text: str) -> None:
+    if os.name == "nt":
         try:
-            self._fp.write(data)
+            ctypes.windll.kernel32.SetConsoleTitleW("NOVA GX85 一键刷完 - " + text)
         except Exception:
             pass
-        return len(data)
+
+
+def elapsed_text() -> str:
+    sec = max(int(time.time() - _START), 0)
+    return f"{sec} 秒" if sec < 60 else f"{sec // 60} 分 {sec % 60} 秒"
+
+
+class Tee:
+    """屏幕与日志双写：屏幕按状态上色，日志永远保存去掉颜色码的纯文本。"""
+
+    def __init__(self, stream, fp, color: bool = False):
+        self._stream = stream
+        self._fp = fp
+        self._color = color
+
+    @classmethod
+    def _plain(cls, data: str) -> str:
+        return _ANSI_RE.sub("", data)
+
+    def _screen(self, data: str) -> str:
+        if not self._color:
+            return self._plain(data)
+        return _TOKEN_RE.sub(
+            lambda m: f"\x1b[{_TOKEN_COLORS[m.group(1)]}m{m.group(0)}\x1b[0m", data
+        )
+
+    def write(self, data):
+        text = str(data)
+        try:
+            self._stream.write(self._screen(text) if self._color else self._plain(text))
+        except Exception:
+            pass
+        try:
+            self._fp.write(self._plain(text))
+        except Exception:
+            pass
+        return len(text)
 
     def flush(self):
         try:
@@ -115,27 +189,47 @@ class Tee:
 
 
 def setup_logging() -> None:
-    global HELPER_LOG_PATH
+    global HELPER_LOG_PATH, _VT_OK
+    _VT_OK = _enable_vt()
     try:
         HELPER_LOG_DIR.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         path = HELPER_LOG_DIR / f"helper-{stamp}-{os.getpid()}.log"
         fp = open(path, "a", encoding="utf-8")
-        sys.stdout = Tee(sys.stdout, fp)
-        sys.stderr = Tee(sys.stderr, fp)
+        try:
+            admin = is_admin()
+        except Exception:
+            admin = False
+        fp.write(
+            f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} | argv={sys.argv[1:]} | "
+            f"admin={admin} | {platform.platform()} | python={platform.python_version()} ===\n"
+        )
+        sys.stdout = Tee(sys.stdout, fp, color=_VT_OK)
+        sys.stderr = Tee(sys.stderr, fp, color=_VT_OK)
         HELPER_LOG_PATH = path
     except Exception:
         HELPER_LOG_PATH = None
 
 
-def line(char: str = "-", n: int = 66) -> None:
+def line(char: str = "-", n: int = WIDTH) -> None:
     print(char * n)
 
 
 def title(text: str) -> None:
-    line("=")
-    print("  " + text)
-    line("=")
+    bar = _paint("36", "=" * WIDTH)
+    print(bar)
+    print(_paint("1;36", center(text)))
+    print(bar)
+
+
+def section(num: int, name: str) -> None:
+    """统一的步骤标题：空白 + 两条横线夹住 [n/5] 步骤名，同时更新窗口标题。"""
+    _set_console_title(f"[{num}/{STEP_TOTAL}] {name}")
+    bar = _paint("36", "-" * WIDTH)
+    print()
+    print(bar)
+    print(_paint("1;36", f" [{num}/{STEP_TOTAL}] {name}"))
+    print(bar)
 
 
 def ask(prompt: str) -> str:
@@ -146,9 +240,9 @@ def ask(prompt: str) -> str:
         raise SystemExit(0)
 
 
-def pause() -> None:
+def pause(msg: str = "\n按回车键关闭窗口...") -> None:
     try:
-        ask("\n按回车继续...")
+        ask(msg)
     except SystemExit:
         pass
 
@@ -252,12 +346,21 @@ def find_cards() -> list:
 
 
 def show_cards(cards: list) -> None:
-    print("  编号  盘符   卷标            容量 / 剩余       状态")
+    print(
+        "   编号 " + pad("盘符", 4) + "  " + pad("类型", 6) + "  "
+        + pad("卷标", 16) + "  " + pad("容量 / 剩余", 24) + "  状态"
+    )
+    print("  " + "-" * (WIDTH - 2))
     for i, c in enumerate(cards, 1):
         state = "已装过 NOVA" if c["has_loader"] else "未装 NOVA"
         if c["has_cfg"]:
-            state += "，有你的设置"
-        print(f"   {i}.    {c['drive']:<5}  {c['label'][:14]:<15}  {gb(c['total'])} / {gb(c['free']):<9}  {state}")
+            state += " · 有你的设置"
+        kind = "可移动" if c.get("removable") else "固定盘"
+        cap = f"{gb(c['total'])} / 剩 {gb(c['free'])}"
+        print(
+            f"   {i}.   {pad(c['drive'], 4)}  {pad(kind, 6)}  "
+            f"{pad(c['label'][:16], 16)}  {pad(cap, 24)}  {state}"
+        )
 
 
 def pick_card(cards: list) -> Optional[dict]:
@@ -293,7 +396,9 @@ def wait_for_card(message: str, timeout: int = 180) -> Optional[dict]:
     if message:
         print("  " + message)
     print("  助手会自动检测 SD 卡，检测到就继续，不需要按键...")
-    deadline = time.time() + timeout
+    started = time.time()
+    deadline = started + timeout
+    next_note = started + 30
     warned_other = False
     while True:
         cards = find_cards()
@@ -303,7 +408,8 @@ def wait_for_card(message: str, timeout: int = 180) -> Optional[dict]:
                 print(f"  [OK] 找到 SD 卡：{c['drive']}（{c['label']}，{gb(c['total'])}）")
                 return c
             if len(cards) == 1:
-                print("  [!] 只检测到一个带 DCIM 的固定磁盘（不是可移动读卡器），为防写错，请人工确认。")
+                print("  [!] 只检测到一个带 DCIM 的固定磁盘（不是可移动读卡器）。")
+                print("      为防写错，请人工确认后再选。")
             return pick_card(cards)
         if not warned_other:
             others = removable_without_dcim()
@@ -311,11 +417,16 @@ def wait_for_card(message: str, timeout: int = 180) -> Optional[dict]:
                 print(f"  [!] 检测到可移动盘 {'、'.join(others)}，但根目录没有 DCIM 文件夹；")
                 print("      可能还没在相机里格式化并拍过照（见指南第 2 步）。")
                 warned_other = True
-        if time.time() >= deadline:
+        now = time.time()
+        if now >= next_note:
+            next_note = now + 30
+            print(f"  ... 仍在自动检测 SD 卡（已等 {int(now - started)} 秒）")
+        if now >= deadline:
             ans = ask("\n  还没有检测到 SD 卡。按回车继续等，输入 Q 退出：").upper()
             if ans == "Q":
                 return None
             deadline = time.time() + timeout
+            next_note = time.time() + 30
         time.sleep(1)
 
 
@@ -495,7 +606,8 @@ def write_card(card: dict, payload: list) -> bool:
 
     total, free = free_space(card["drive"])
     if free and free < need * 2 + 16 * 1024 * 1024:
-        print(f"  [!] 卡上剩余空间 {gb(free)}，可能不足（建议至少 {gb(need * 2 + 16 * 1024 * 1024)}）。")
+        print(f"  [!] 卡上剩余空间 {gb(free)}，可能不足。")
+        print(f"      建议至少留 {gb(need * 2 + 16 * 1024 * 1024)}。")
         if ask("  仍要继续吗？输入 YES：").upper() != "YES":
             return False
 
@@ -518,7 +630,7 @@ def write_card(card: dict, payload: list) -> bool:
         except OSError as e:
             print(f"  [!] 归档旧文件失败（不影响写入）：{e}")
 
-    print(f"  正在写入并校验 {len(payload)} 个文件（不会动照片、视频、LUT 和 NOVA.CFG）...")
+    print(f"  正在写入并校验 {len(payload)} 个文件（不会动照片、视频和 LUT）...")
     written = 0
     skipped = 0
     failed = []
@@ -537,7 +649,8 @@ def write_card(card: dict, payload: list) -> bool:
             print(f"  [X] {name} 写入失败：{e}")
     if failed:
         print(f"  [X] 有 {len(failed)} 个文件失败：{', '.join(failed)}")
-        print("      可能是卡接触不良、坏块或写保护。重新插卡后运行 一键开始.bat --card-only 重试，或换一张卡。")
+        print("      可能是卡接触不良、坏块或写保护。")
+        print("      重新插卡后运行 一键开始.bat --card-only 重试，或换一张卡。")
         return False
 
     print("  正在从卡上逐个复核 SHA-256 ...")
@@ -807,7 +920,9 @@ def _zadig_install_candidate(proc, main, combo, idx: int) -> tuple:
         return "skip", notes
     btn = _user32.GetDlgItem(main, _ZID_INSTALL) or 0
     _post_msg(main, _WM_COMMAND, (_BN_CLICKED << 16) | _ZID_INSTALL, btn)
-    deadline = time.time() + 80
+    t_start = time.time()
+    deadline = t_start + 80
+    next_note = t_start + 15
     last_usb = 0.0
     ready = False
     while time.time() < deadline:
@@ -819,6 +934,9 @@ def _zadig_install_candidate(proc, main, combo, idx: int) -> tuple:
                 notes.append(txt)
             _dismiss_zadig_dialog(h)
         now = time.time()
+        if now >= next_note:
+            next_note = now + 15
+            print(f"      ... 装驱动中（已等 {int(now - t_start)} 秒），请不要动相机和 USB 线")
         if now - last_usb >= 1.5:
             last_usb = now
             st, _rows = usb_status()
@@ -884,7 +1002,7 @@ def auto_install_driver() -> bool:
                     print("  [X] Zadig 列表里没找到 USB ID 为 04DA 2370 的设备。")
                 break
             tried.add(nxt)
-            print(f"  已自动选中 04DA:2370（设备列表第 {nxt + 1} 项），正在点 Install Driver ...")
+            print(f"  已自动选中 04DA:2370（列表第 {nxt + 1} 项），正在点 Install Driver ...")
             result, notes = _zadig_install_candidate(proc, main, combo, nxt)
             for note in notes:
                 print(f"      Zadig 提示：{note}")
@@ -917,45 +1035,53 @@ def _open_zadig_manual() -> bool:
 
 
 def ensure_driver() -> bool:
-    """自动轮询 USB 服务接口；缺驱动时自动用本地 Zadig 选中 04DA:2370 并装 WinUSB，失败才退回手动。"""
-    print("\n[3/4] 相机连接与 WinUSB 驱动")
+    """自动轮询 USB 服务接口；缺驱动时用本地 Zadig 自动装 WinUSB，失败才退回手动。"""
+    section(3, "相机连接与 WinUSB 驱动")
     auto_tried = False
     manual_shown = False
     last_state = None
     t_state = time.time()
+    t_wait = t_state
+    next_note = t_state + 30
     while True:
         state, _rows = usb_status()
+        now = time.time()
         if state == "ready":
             print("  [OK] 相机服务接口 04DA:2370 已就绪，WinUSB 驱动正常。")
             return True
         if state != last_state:
             last_state = state
-            t_state = time.time()
+            t_state = now
+            next_note = now + 30
             if state == "absent":
                 auto_tried = False
                 manual_shown = False
                 print("  [!] 还没检测到相机服务接口。请现在这样开机：")
-                print("      转盘拨到 P → 关机 → 按住【回放 + AF/AE LOCK + 右方向键】不放开机（已区域解锁则正常开机）")
-                print("      → 用原装数据线直插电脑（不要经过 Hub）。助手每 2 秒自动检测，不用按键。")
+                print("      转盘拨到 P → 关机 → 按住【回放 + AF/AE LOCK + 右方向键】开机")
+                print("      （已区域解锁则正常开机）")
+                print("      → 用原装数据线直插电脑（不要经过 Hub）。")
+                print("      助手每 2 秒自动检测，不用按键。")
             elif state == "other":
                 auto_tried = False
                 manual_shown = False
                 print("  [!] 检测到松下相机 USB，但不是服务接口：通常是没有按三键组合开机。")
-                print("      请关机后按住【回放 + AF/AE LOCK + 右方向键】开机；助手会自动继续检测。")
+                print("      请关机后按住【回放 + AF/AE LOCK + 右方向键】开机；助手会自动重试。")
             elif state == "unknown":
-                print("  [!] 暂时读不到 USB 状态，助手会继续重试；也可以看指南第 4 步手动打开 Zadig。")
+                print("  [!] 暂时读不到 USB 状态，助手会继续重试；也可看指南第 4 步手动开 Zadig。")
             elif state == "present":
                 print("  [!] 已找到相机服务接口 04DA:2370，但还没绑定 WinUSB 驱动。")
                 if not auto_tried:
                     auto_tried = True
-                    t_state = time.time()
+                    t_state = now
+                    next_note = now + 30
                     if is_admin():
-                        print("  正在自动装驱动：本地 Zadig 自动选 04DA:2370 → 自动点 Install Driver，你不用操作...")
+                        print("  正在自动装驱动：本地 Zadig 自动选 04DA:2370 并点 Install Driver，")
+                        print("  你不用操作，稍等几十秒...")
                         if auto_install_driver():
                             continue    # 回到循环顶部确认 ready
                         print("  [!] 自动装驱动没成功，改为手动兜底。")
                     else:
-                        print("  [!] 当前不是管理员，无法自动装驱动；请按下面步骤在 Zadig 里手动点。")
+                        print("  [!] 当前不是管理员，无法自动装驱动；请在 Zadig 里手动点。")
                 if not manual_shown:
                     manual_shown = True
                     if _open_zadig_manual():
@@ -963,6 +1089,17 @@ def ensure_driver() -> bool:
                         print("        1) 下拉框选 USB ID 为 04DA 2370 的设备（可能叫 Lumix / GX80）")
                         print("        2) 点 Install Driver，等它完成")
                         print("      装好后不用回黑窗口按键，助手会自动检测到并继续。")
+        if now >= next_note:
+            next_note = now + 30
+            waited = int(now - t_wait)
+            if state == "absent":
+                print(f"  ... 仍在等相机（已等 {waited} 秒）：请按三键组合开机，USB 直插电脑。")
+            elif state == "present":
+                print(f"  ... 仍在等 WinUSB 驱动就绪（已等 {waited} 秒）...")
+            elif state == "other":
+                print(f"  ... 仍在等相机进入服务模式（已等 {waited} 秒）...")
+            else:
+                print(f"  ... 仍在检测 USB 状态（已等 {waited} 秒）...")
         wait_limit = 180 if state == "present" else 120
         if time.time() - t_state > wait_limit:
             ans = ask("\n  相机还没就绪。按回车继续等，输入 Q 退出：").upper()
@@ -1017,12 +1154,14 @@ def install_outcome(t0: datetime) -> tuple:
 
 
 def run_installer_gui() -> bool:
-    print("\n[4/4] 启动上游中文安装器（刷机身）")
+    section(4, "启动上游中文安装器（刷机身）")
     if not extraction_ok():
         print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
         return False
-    print("  安装器窗口马上弹出。请按窗口里的中文提示走完 5 个阶段（Connect → Back up → Update 1 → Update 2 → Finish）。")
-    print("  看到 All done 后关闭安装器窗口；助手会自动检查结果并继续，不用在黑窗口按任何键。")
+    print("  安装器窗口马上弹出，请按窗口里的中文提示走完 5 个阶段：")
+    print("  Connect → Back up → Update 1 → Update 2 → Finish")
+    print("  看到 All done 后关闭安装器窗口；助手会自动核对结果并继续，")
+    print("  不用在本窗口按任何键。")
     t0 = datetime.now()
     try:
         proc = subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
@@ -1037,11 +1176,13 @@ def run_installer_gui() -> bool:
         print("  [OK] 安装器已成功完成。")
         return True
     if outcome == "removed":
-        print("\n  [提示] 你在安装器里选择了 Remove NOVA（卸载），这次不会写 v5.02 卡内文件。")
-        print("         机身已按安装器提示恢复原厂固件；SD 卡请按安装器提示处理。")
+        print("\n  [提示] 你在安装器里选择了 Remove NOVA（卸载），")
+        print("         这次不会写 v5.02 卡内文件。")
+        print("         机身已按安装器提示恢复原厂固件；SD 卡请按提示处理。")
         return False
     print("  [X] 安装器没有走到最后（可能中途取消、报错或窗口被提前关闭）。")
-    print("      为安全起见，这次不会写 SD 卡。按安装器里的提示处理后，重新双击 一键开始.bat 即可；")
+    print("      为安全起见，这次不会写 SD 卡。")
+    print("      按安装器里的提示处理后，重新双击 一键开始.bat 即可；")
     print("      已刷好的部分不会重复刷，安装器会自动接着做。")
     log = latest_engine_log_since(t0)
     if log is not None:
@@ -1054,7 +1195,8 @@ def run_installer_gui() -> bool:
 
 def preflight() -> Optional[list]:
     """校验本地必备文件并把官方固件备到「下载」；通过返回卡内文件列表，失败返回 None。"""
-    print("\n[1/4] 检查安装文件")
+    section(1, "检查安装文件")
+    t0 = time.time()
     errors = []
 
     def check_file(path: Path, expected: str, label: str) -> bool:
@@ -1104,8 +1246,10 @@ def preflight() -> Optional[list]:
         print("\n  [X] 文件检查未通过：")
         for e in errors:
             print("      - " + e)
-        print("      请重新完整下载整个仓库（不要只下载单个文件），再双击 一键开始.bat。")
+        print("      请重新完整下载整个仓库（不要只下载单个文件），")
+        print("      再双击 一键开始.bat。")
         return None
+    print(f"  [OK] 文件检查全部通过（用时 {time.time() - t0:.1f} 秒）")
     return payload
 
 
@@ -1114,8 +1258,11 @@ def preflight() -> Optional[list]:
 
 def run_all() -> bool:
     """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.02。"""
+    _set_console_title("准备中")
     title("GX85 / GX80 · NOVA v5.02 一键刷完")
-    print("  全程离线；机身由上游中文安装器刷写，装完自动写入本版 v5.02 卡内文件。")
+    print("  全程离线，共 5 步：")
+    print("    ① 检查文件   ② 准备 SD 卡   ③ 相机与驱动   ④ 刷机身   ⑤ 写卡")
+    print("  机身由上游中文安装器刷写，装完自动写入本版 v5.02 卡内 21 个文件。")
     print("  四条红线：")
     print("    1. 电池充满；刷机中绝不断电、拔电池、关机、拔 USB 线。")
     print("    2. 相机问「是否更新固件」时，等电脑提示开始更新后再点「是」。")
@@ -1128,7 +1275,7 @@ def run_all() -> bool:
     if not ensure_extracted():
         return False
 
-    print("\n[2/4] 准备 SD 卡")
+    section(2, "准备 SD 卡")
     card = wait_for_card("请把 SD 卡（在相机里格式化并拍过一张照）插入电脑读卡器。", timeout=120)
     if card is None:
         print("  [X] 没有 SD 卡，已退出。插好卡后重新双击 一键开始.bat 即可。")
@@ -1141,9 +1288,10 @@ def run_all() -> bool:
     if not run_installer_gui():
         return False
 
-    print("\n[写卡] 把 v5.02 写入 SD 卡")
+    section(5, f"写入 {CARD_VERSION} 卡内文件")
     card = wait_for_card(
-        "安装器最后一步会自动把 SD 卡安全弹出。请把 SD 卡从电脑拔出，再重新插回读卡器（或把读卡器拔下重插）。",
+        "安装器最后一步会自动把 SD 卡安全弹出。\n  "
+        "请把 SD 卡从电脑拔出，等 2 秒再插回读卡器（如果盘符还在就不用动）。",
         timeout=300,
     )
     if card is None:
@@ -1155,16 +1303,22 @@ def run_all() -> bool:
         return False
 
     if safe_eject(card):
-        print("  SD 卡已安全弹出：拔下插回相机，开机即可。")
+        print("  [OK] SD 卡已安全弹出：拔下插回相机，开机即可。")
     else:
-        print("  请手动安全弹出 SD 卡（任务栏右下角 U 盘图标 → 弹出），再插回相机。")
-    print("\n" + "=" * 66)
-    print("  全部完成！插回 SD 卡 → 相机开机，看到中文菜单 + v5.02 手感和菜单就是装好了。")
-    print("=" * 66)
+        print("  [!] 请手动安全弹出 SD 卡（任务栏 U 盘图标 → 弹出），再插回相机。")
+    bar = _paint("32;1", "=" * WIDTH)
+    print()
+    print(bar)
+    print(_paint("32;1", center("全部完成！")))
+    print(center("插回 SD 卡 → 相机开机，看到中文菜单和 v5.02 手感就是装好了"))
+    print(_paint("2", center(f"总用时 {elapsed_text()}")))
+    print(bar)
+    _set_console_title("全部完成")
     return True
 
 
 def run_card_only() -> bool:
+    _set_console_title("只写 SD 卡")
     title(f"只写 SD 卡 · NOVA {CARD_VERSION}（以后升级 / 补写）")
     payload, problems = card_payload()
     if problems:
@@ -1182,15 +1336,17 @@ def run_card_only() -> bool:
     if not write_card(card, payload):
         return False
     if safe_eject(card):
-        print("  SD 卡已安全弹出：拔下插回相机，开机即可。")
+        print("  [OK] SD 卡已安全弹出：拔下插回相机，开机即可。")
     else:
-        print("  请手动安全弹出 SD 卡，再插回相机。")
+        print("  [!] 请手动安全弹出 SD 卡，再插回相机。")
+    _set_console_title("写卡完成")
     return True
 
 
 def show_logs() -> None:
     title("日志与反馈")
-    print(f"  安装器数据目录：{UPSTREAM_DATA}")
+    print(f"  助手日志：{HELPER_LOG_DIR}")
+    print(f"  安装器日志：{UPSTREAM_LOGS}")
     logs = []
     for d in (UPSTREAM_LOGS, HELPER_LOG_DIR):
         if d.is_dir():
@@ -1199,11 +1355,13 @@ def show_logs() -> None:
                     logs.append(p)
     logs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     if logs:
-        print("  最近的日志：")
+        print("\n  最近 10 个日志（新 → 旧）：")
         for p in logs[:10]:
-            print(f"    {time.strftime('%Y-%m-%d %H:%M', time.localtime(p.stat().st_mtime))}  {p}")
+            stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(p.stat().st_mtime))
+            where = "助手" if p.parent == HELPER_LOG_DIR else "安装器"
+            print(f"    [{where}] {stamp}  {p.name}")
     else:
-        print("  还没有日志（说明还没运行过安装）。")
+        print("\n  还没有日志（说明还没运行过安装）。")
     print("\n  出问题先看《小白操作指南.md》最后一节「常见报错对照表」。")
     if ask("\n  打开日志目录吗？（y/N）：").lower() == "y":
         target = logs[0].parent if logs else UPSTREAM_DATA
@@ -1218,13 +1376,17 @@ def install_flow() -> Optional[bool]:
     """完整流程入口。不是管理员时先弹一次 UAC 提权重启自己；返回 None 表示已交给新窗口。"""
     if is_admin():
         return run_all()
-    print("  装 WinUSB 驱动需要管理员权限：马上会弹出「用户账户控制」窗口，请点「是」。")
-    print("  授权后助手会在新窗口里继续，本窗口可以关闭。")
+    print()
+    print(_paint("33;1", "  需要一次管理员授权（Windows 装 WinUSB 驱动必需）"))
+    print("  " + "-" * 56)
+    print("  马上会弹出「用户账户控制」窗口，请在弹窗里点「是」。")
+    print("  授权后助手会在新窗口里继续，本窗口随即关闭。", flush=True)
     if relaunch_elevated(["--install"]):
-        print("  已在新窗口以管理员身份继续，本窗口可以关闭。")
+        print("  [OK] 已在新窗口以管理员身份继续。")
         return None
     print("  [X] 没有拿到管理员权限（UAC 被取消或失败）。")
-    print("      请重新双击 一键开始.bat，并在弹窗里点「是」；或右键 一键开始.bat →「以管理员身份运行」。")
+    print("      请重新双击 一键开始.bat，并在弹窗里点「是」；")
+    print("      或右键 一键开始.bat →「以管理员身份运行」。")
     return False
 
 
@@ -1232,12 +1394,12 @@ def menu() -> None:
     title("GX85 / GX80 · NOVA 中文安装助手（高级菜单）")
     while True:
         print("\n  请选择要做的事：")
-        print("    [1] 开始完整安装 / 重装 / 卸载（自动提权 → 体检 → 自动装驱动 → 上游安装器 → 写卡）")
-        print(f"    [2] 只写 SD 卡（把 {CARD_VERSION} 写进卡并校验，不连相机）")
-        print("    [3] 查看排障日志")
-        print("    [0] 退出")
+        print("    1  开始完整安装 / 重装 / 卸载（默认一条龙，推荐）")
+        print("    2  只写 SD 卡（以后升级 / 补写，不连相机）")
+        print("    3  查看排障日志")
+        print("    0  退出")
         print()
-        choice = ask("  输入数字回车：")
+        choice = ask("  输入编号回车：")
         try:
             if choice == "1":
                 res = install_flow()
@@ -1259,15 +1421,18 @@ def menu() -> None:
             print(f"  [X] 出了点问题：{e}")
             if HELPER_LOG_PATH:
                 print(f"      日志：{HELPER_LOG_PATH}")
-        pause()
+        pause("\n  按回车返回菜单...")
 
 
 USAGE = """用法（一般直接双击 一键开始.bat 即可）：
-  一键开始.bat               一键完整流程：自动请求一次管理员权限 → 检查文件 → 自动装驱动 → 上游安装器 → 写 v5.02 卡
-  一键开始.bat --card-only   只把 v5.02 写入 SD 卡（以后升级 / 补写，不连相机，也不需要管理员）
-  一键开始.bat --menu        高级菜单
-  一键开始.bat --logs        查看日志目录
-  一键开始.bat --help        显示本帮助"""
+
+  一键开始.bat              一键完整流程（推荐）：体检 → 装驱动 → 刷机身 → 写卡
+  一键开始.bat --card-only  只写 v5.02 到 SD 卡（升级 / 补写，不连相机、不需管理员）
+  一键开始.bat --menu       高级菜单
+  一键开始.bat --logs       查看日志目录
+  一键开始.bat --help       显示本帮助
+
+流程共 5 步、全程离线；中途出错或取消不会写卡，重新双击即可接着做。"""
 
 
 def main() -> None:
@@ -1298,7 +1463,7 @@ def main() -> None:
         return
     except Exception as e:
         print(f"\n  [X] 出了点问题：{e}")
-        print("      请截图本窗口，连同日志一起反馈。")
+        print("      请截图本窗口，连同日志一起反馈；详细堆栈已写入日志。")
         if HELPER_LOG_PATH:
             print(f"      助手日志：{HELPER_LOG_PATH}")
         try:
