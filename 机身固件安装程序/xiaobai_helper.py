@@ -5,7 +5,7 @@
 只做三件事，全部中文提示：
   1. 体检：校验安装包、找松下官方固件、找 SD 卡、查 USB 服务连接
   2. 启动中文版 NOVA Installer
-  3. 装完后把本仓库最新发布包（当前 v4.97）卡内文件安全写入 SD 卡并逐个校验 SHA-256
+  3. 装完后把本仓库最新发布包（当前 v5.02）卡内文件安全写入 SD 卡并逐个校验 SHA-256
 
 不联网、不下载任何程序、不自动刷机身、不删用户照片和 NOVA.CFG。
 """
@@ -35,7 +35,7 @@ CARD_PKG = BASE / "NOVA-1.1.1.zip"
 SUMS_FILE = BASE / "SHA256SUMS-nova-zh-cn-1.1.1"
 # 仓库仅保留最新发布包
 CARD_SOURCES = [
-    ("v4.97", REPO / "v4.97-发布包" / "卡内文件"),
+    ("v5.02", REPO / "v5.02-发布包" / "卡内文件"),
 ]
 CARD_VERSION, CARD_SRC = next(
     ((v, p) for v, p in CARD_SOURCES if p.is_dir()), ("未找到", None)

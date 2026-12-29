@@ -1,0 +1,479 @@
+NOVA b527 v5.02 发布说明（2026-12-29）
+========================================
+
+本包为 v5.02：菜单交互优化两轮——设置页高亮平滑滑动 + 快速左右键值切换卡顿修复；相对 v5.01 只改 src/menu.c，字库、LUT、trampoline 均未改。本包尚未真机确认；v5.01 保留作回退，v4.99/v5.00 已废弃。
+
+【v5.02｜当前版本】菜单动效顺滑 + Fine-tune 快速左右键卡顿修复
+  - 范围：相对 v5.01（main d85e385）只改 `src/menu.c`（+153/−27，8 个提交；最终 main c4572e4，由 feat/smooth-animation fast-forward 合入）。
+  - 第一轮（菜单动效）：
+      * 设置页（SC_PAGE）上下移动光标时高亮用 700/105 弹簧平滑滑动；首帧立即更新计数/选中/预览/帮助，后续只重画高亮旧/新位置的带（约 2–3 条），不再整屏尾帧。
+      * 仅 SC_PAGE 生效；首页、Live LUT、切页、选择器、菜单开合保持即时；跨多行/滚动/覆盖层/其它动画直接落位。
+      * 移除从未被绘制代码读取的 knob[] 死弹簧：开关值变化首帧立即完整显示，之后只有 Toast 的 2 条带。
+      * 滑动中任何非导航键/触摸、覆盖层/组/选择器等输入先落位并整帧重画一次，避免值/主题/帮助/面板被局部窗口遮住。
+  - 第二轮（用户反馈的快速左右键卡顿）：
+      * 现象：在 Fine-tune（微调）页用左右方向键快速单击颗粒强度 / 高光扩散 HDF / 日期水印卡顿，慢点稍好。
+      * 根因：高亮弹簧视觉约 160–200 ms 到位，但旧 hl_moving() 仍等待 400–460 ms 的不可见内部尾动；期间按左右触发 hl_cancel() → hl_force_full=1 → 整屏重画（10 条带）。Grain/HDF/Date stamp 为 FL_LOCAL 选项，值变化本身只重画行+预览（4/3/4 条带），故慢等尾动结束就只显示 3–4 条带。
+      * 修复：弹簧距目标 ≤2 px 直接视为落位并清零速度；仅 SC_PAGE 上 FL_LOCAL 选项的纯 Left/Right 走局部取消（记录旧高亮条 + 当前条并集，连同行/预览一起局部重画，不设 hl_force_full）；非 FL_LOCAL 值键（如 Menu background 主题）仍整屏更新；Dial 仍为导航；SET/PLAY/触摸/其它输入仍先落位并整帧一次。
+  - 验证：host 动效/带预算 **15/15 PASS**；既有回归 **22/22 ×2 PASS**（clean main c4572e4，两轮一致）；verify PASS；mkv13 626/0；`_end 0x901a84`、free 36,220 B、gcap 9,728 B（门槛 8,192，余量 1,536）、far_free 960。
+      * 最终 NOVA13 **577,420 B**，SHA1 **67665af15139fece5b68f694356c77a183d64efc**，SHA256 a6d4e14ed5745a69f1c6fe0dd6dfd9d787ccc7fbdde66135546c299172cc8620。
+      * 关键条带：Date stamp 移动后立即 Right 4 条带（原 10）；Grain 连续 Right 4；HDF 连续 Right 3；主题/非本地值 Right 10 且 stale=0；Dial 恢复连续滑动；Live LUT 光标直接落位；stale=0。详见 研究报告/v502-rapid-value-clicks.md。
+  - 评审:动效初版独立评审 Request changes（C1 Live LUT 误滑且无动画位会冻结、C2 滑动中无动画位变化被 hl_only 遮罩、I1 group/inline 等），修复后新增 RED→GREEN 用例；快速值键评审 Request changes（High：非 FL_LOCAL 值+同帧导航漏画主题像素；Medium：K_DIAL 被误纳入值键导致 Dial 先落位再滑），修复 c4572e4 后定向复核 confirmed。未做第二轮全量评审。
+  - 真机：v5.02 尚未真机；建议按 安装说明.txt 第三节验证 Fine-tune 快速左右、滑动中 Right/SET/PLAY/触摸、高亮滑动、Live LUT 落位；若手感不好可用 v5.01 回退。emulator boot/natm 未运行。
+  - 写卡：开发过程中最终候选 67665af1… 曾写入 3F66-CBCA（研究报告/v502-rapid-write-record.md）；但生成本发布包时读到的 G: 与记录不一致（NOVA13 为 v5.01 c10a39e8…、NOVAZH.BIN 不存在、NOVA.CFG/NOVA.NEW 变化等），本包生成不写卡。升级前请备份并按 安装说明.txt 操作。
+  - 报告：v502-smooth-animation.md、v502-rapid-value-clicks.md、v502-initial-write-record.md、v502-rapid-write-record.md。
+
+【v5.01｜上一版】全面回归审计：移除 v4.99 key guard（回放/非拍摄启动 30 s 死键），保留 r12 修复
+  - 审计发现：v4.99 的启动期 key guard 在“相机开机在回放/非拍摄画面”时会造成 30 s 死键：
+      * `fw_ready()` 要求 UI app==1 且 live-view memory 0x18（拍摄画面）；回放/其它画面下 NOVA 在 NB_WAIT 等待；
+      * key guard 从 nova_task 第一句就屏蔽全部相机按键（含 PLAY/快门），用户无法切回拍摄画面；30 s 超时前无响应；
+      * 即使进入 bring-up，feat_boot_pending() 的延迟启动标志也只在 app==1 时清，同样可能拖到 30 s。
+      * 根因（r12）已由 v5.00 独立修复，key guard 不再需要。
+  - 修复（main d85e385）：完整移除 v4.99 key guard 相关改动（fw.c/feat.c/boot.h/emu.py/test/boot/emu_boot.py/两处启动文档），恢复 v4.98 的启动/按键/journal/等待行为；保留 r12 修复、菜单改名、字库。
+      * 最终相对 v4.98 只改 `src/pstyle.c`、`src/pages.c`、`cn/lang/zh.txt`。
+  - Unicorn 透明性测试（143 组 LK2/LK3 真表）：r12、r1、r4–r11、SP、LR、PC 0 mismatch；r0 差异仅 v=8/9/10 Photo Style 表的预期 Cinelike 映射；LK2 handled 16 组 r2 差异为原函数遗留循环索引 8 vs 新 trampoline 恢复调用者 r2（caller-saved，非 bug）。脚本/日志 `work/v500-r12-test.py/.log`。
+  - 门禁：NOVA13 **576,500 B / SHA1 c10a39e85a1250d6134e4092dc6c2ded4068ac2d /
+    SHA256 d8874f4d7667779ca60d6f716697225dbd2de0bce6e3909420709cc0769dc93c**；_end 0x901cc4、free 35,644、gcap 9,152；
+    verify PASS；mkv13 626/0；host 22/22 ×2（clean HEAD d85e385）。
+  - 写卡：3F66-CBCA 已写 v5.01；NOVA13 576,500 B c10a39e8…；NOVAZH2 3828063d…；清单 10/10；root **32**（用户新增 LUT14.GX3 保留）/ nonroot 115；用户已改 NOVA.CFG 未动；LUT12/13/14、LUTS、媒体未动；原始 v4.98 备份仍保留（不含 LUT14/当前 CFG）。
+  - **v5.01 尚未真机**（只移除 guard，r12 修复未改）；建议回归：正常开机图标正常 + 启动期提前按方向键图标仍正常；Cinelike D/V 未单独确认；emu boot/natm 未运行。
+  - 其它原生 trampoline 的 r12 使用已静态记录为潜在风险（无确凿调用者依赖），本次不改；详见 v501-final-audit.md。
+  - 报告：v501-final-audit.md；发布包/旧包清理见下。
+
+【v5.00｜已被 v5.01 取代】驱动模式图标空白：根因与修复（r12 被 trampoline 覆盖）
+  - v4.99 结果：用户实测启动期按键确实被忽略、菜单名正确，但**等 NOVA ready 后打开驱动模式仍空白、每次必现**；跳过 NOVA（DISP 安全启动）图标正常；重置 NOVA 设置仍空白；启动胶囊出现前后都空白。→ 与早期按键、用户配置、胶囊时序无关。
+  - 诊断矩阵（临时固件 + 卡根空标记，均 8.3 短名）：
+      DNOCINE（跳过 Cinelike+pstyle 钩子+UI）→ 正常；DNOPS（只跳过 Photo Style 名称/图标钩子）→ 正常；
+      DNOUI / DNOLIST / DNOALLOW → 空白；DNOPS0（钩子安装但不拦截）→ 空白；
+      DNOLK2（只装 LK3 钩子）→ 空白；DNOLK3（只装 LK2 钩子）→ 正常；DNOLK3S（LK3 纯汇编等价跳转，仍改 r12）→ 空白。
+    * 注：`DNOPSTYLE` 为 9 字符，超过 8.3，相机没读到该标记，该轮结果不可用；改用 `DNOPS` 后确认。
+  - 根因：`pstyle_names_enable()` 在 LK3=0xA324D8 安装 trampoline；原生调用点跨 LK3 调用把第一次结果放在 r12（ip），例如 0xA32904/0xA32910 与 0xA37C28/0xA37C34 的 `mov ip,r0 → bl LK3 → strh ip`；0xA34102、0xA34638 等还 `cmp r0,ip`。原 LK3 不写 r12；旧 trampoline 用 r12 跳转且 C helper 破坏它 → 图标 ID 丢失，连拍/4K/自拍空白。
+  - 修复（main a7eece7）：重写 `pstyle_tr2`/`pstyle_tr3`，保存/恢复 r0–r4、r6、r12、lr（8 字，保持 8 字节栈对齐）；fallback 用 r4 作跳转目标（原函数随后覆盖 r4）；handled 路径把返回值写回保存的 r0 槽后整体 pop 返回。Cinelike D/V 菜单值列表、允许列表、LK2/LK3 名称图标钩子、UI hook 全部保留。
+  - 门禁：NOVA13 **576,468 B / SHA1 89fc8319811e26267eeff382afb3b5f1350496ff /
+    SHA256 6730b2151613e6ee1c0f7ad9e4dc9e3170d84a7e09861a78beba88371439b313**；_end 0x901cc4、free 35,644、gcap 9,152；
+    verify PASS；mkv13 626/0；host 22/22 ×2（clean HEAD a7eece7）。
+  - 真机：用户在 3F66-CBCA 上确认 **驱动模式图标恢复正常**；Cinelike D/V 未单独确认。emulator boot/natm 未运行（无 unicorn/live dumps）。
+  - 写卡：原始 v4.98 备份 `card-backup-G-3F66CBCA-v499-before-20261229/`（31 根 + LUTS）；诊断标记/README 已清理；最终卡 NOVA13 `89fc8319…`、NOVAZH2 `3828063d…`、NOVAZH `a6e747f1…` 未动、CFG/LUT/NAMES/媒体未动、清单 10/10、root 31/nonroot 116。
+  - 保留：v4.99 的菜单改名与启动期 key guard；key guard 根因修复不需要，但用户实测生效、不影响图标，故暂留。
+  - 报告：v500-drive-icons.md（含诊断矩阵/反汇编证据）；v499-drive-icons.md 记录中间诊断。
+  - 遗留：Cinelike D/V 名称/图标未单独截图确认；v4.99 发布包/zip 已删除以免误用；v4.98 作为回退保留。
+
+【v4.99｜已废弃】菜单更名 + 开机启动期按键屏蔽（未修复图标空白；请用 v5.01）
+  - 用户要求：
+      1) 把“更新固件”选项改为“更新固件及WiFi传图”；补充“只需要改名称即可，我会在网址中塞入第三方wifi传图app”。
+      2) 修复：相机加载 NOVA 后，M/C 档按方向键下打开原生驱动模式菜单，连拍 / 4K照片 / 自拍定时器图标空白。
+  - 已确认事实：用户照片显示前两个图标正常、后三个空白；P/A/S 也会空白；空白后不重启不恢复；NOVA 胶囊已隐藏；
+    触发条件是“开机时 NOVA 还没启动完就按下键”；按后只看到驱动模式菜单，NOVA 菜单未盖上来。
+  - 菜单改名：System 页标签 `Update firmware` → `Update firmware & WiFi transfer`，中文“更新固件及WiFi传图”；
+    帮助文字与更新页正文按用户“只改名称”未改；新增汉字“传”，NOVAZH2 270,774→271,196 B（3828063d…），
+    NOVAZH 751,530→752,648 B（不随包分发）。
+  - 修复（main 8306796）：NOVA 在 nova_task 第一句装 key hook 并布防，从等待相机开始直到 bring-up、feat_boot_apply、
+    以及第一次 feat_tick 的延迟启动应用（boot_look / boot_ui_pending / lcd_boot_pending）全部完成前，屏蔽所有相机按键；
+    三个延迟标志改为应用完成后才清零并加 volatile；完成后立即放行。
+    * 安全启动保留：entry 按住 DISP 跳过 NOVA；等待期按住 DISP 1.5 s 仍进入 NB_SAFE（boot_raw_keys 在屏蔽前保存原始键值）。
+    * 跳过/热启动：只有 key hook 被写入，按键放行；entry 自身不装钩子；journal 在 acre_tsk 前初始化，避免任务抢先运行漏记。
+    * 30 s 兜底（bring-up 入口重置计时），避免失败启动死键。
+    * NB_RUNNING / t_running 改到 feat_boot_apply 之后（RUNNING 真正代表启动应用完成）。
+  - 审查：独立 review 两轮，修复了初版 DISP 安全启动被屏蔽、entry/task 与 journal 竞争、启动胶囊 3 s 误屏蔽、
+    延迟启动工作未覆盖等 4 类问题（详见 研究报告/v499-drive-icons.md）。
+  - 门禁：NOVA13 **576,460 B / SHA1 0c41c48aefff67a382301328bd22293b3a5fb7d0 /
+    SHA256 c5c9f16eb8ea10eca2fff6ad4b97872e4bb374ef52180a72325854679ec6d8f4**；_end 0x901cc4、free 35,644、gcap 9,152；
+    NOVAZH2 271,196 B / 3828063d…（606 chars，3636/3636 glyphs）；verify PASS；mkv13 626/0；host 22/22 ×2（clean HEAD）。
+  - 写卡（2026-12-29）：3F66-CBCA v4.98 → v4.99；写前根 31 / 非根 116；备份 `card-backup-G-3F66CBCA-v499-before-20261229/`
+    （31 根 + 整个 LUTS）；分三次写 NOVA13（最终 0c41c48a…）；NOVAZH2 3828063d…；两份清单 10/10；
+    NOVAZH 保持 a6e747f1… 未动；CFG（look=38 lut=86 theme=6）、LUT12/LUT13、LUTS/NAMES、媒体未变；无 .tmpwrite。
+    DD20-814C 未挂载，仍 v4.97 + LUT12 青橙。
+  - **未真机**；模拟器 boot/natm 测试未运行（无 unicorn/live dumps），已更新 test/boot/emu_boot.py 与 emu.py 的 wait_ready。
+    风险：这是启动期规避，不是原生图标内存根因修复；触摸/拨盘/任务启动前按键未覆盖；启动胶囊在延迟应用完成后仍显示约 3 s。
+    若仍空白，见 研究报告/v499-drive-icons.md 的下一步诊断。
+  - 报告：v499-drive-icons.md；截图：预览/v4.99-*.png。
+
+【v4.98】状态胶囊：胶片 + Live LUT 名称完整显示
+  - 用户报告：“lut和胶片同时使用时，胶囊显示名称不全，胶片和lut之间有省略号”。
+    复现（v4.97 host，3F66 卡副本 look=5 Portrait 400 NC + lut=87 金秋）：`Portrait 400… · LUT 金秋`；
+    DD20 卡副本 look=5 + lut=86 青橙：`Portrait 400… · LUT 青橙`。
+  - 根因：v4.92 的胶囊逻辑在 F_XS 宽度 >144 px（176 px sprite）时分别用 g_fit 截断胶片名与 LUT 名；文本区只有 144 px。
+  - 修复（main 13eb4f1）：胶囊精灵 176×28 → 304×24、元素 x=80..384；短胶囊保留旧左边缘 x=208，长胶囊以旧右边缘 x=384
+    为锚向左扩展；可见 y 不变（信息 122..146、无信息 10..34、开机 50..74）。文本 x=22、右侧最小 4 px → 278 px，
+    F_SMALL 放不下才用 F_XS。删除 v4.92 分段截断；LUT 名统一 tr()（中文模式短组合也显示中文名，如 LUT 电影）；
+    仅当“胶片 + LUT + +色调”超过 278 px 时省略 +色调，两个名字仍完整。
+  - 数据：70 胶片 × 87 LUT = 6,090 组合全部完整显示；最宽 277 px（`V-Log L (709 colour) · LUT Kodak Kodachrome 25`）。
+  - 内存：胶囊 +9,472 B；进度百分比 sprite 80×24→72×24（−768 B）；录制框 18 段改纯色 solid 元素、删除 spr_rec[576]（−2,304 B）；
+    净 BSS +6,400 B、代码 −320 B。_end 0x901cc4，free 35,644、gcap 9,152（门槛 30,000/8,192）、far_end 0x7ffc40。
+  - 门禁：NOVA13 **576,476 B / SHA1 3e963187a08380371e648940f1e8f5b3d553484f /
+    SHA256 f680e120e0d9ac33b746549efd4f1f6109255147460828022a1be026121a1660**；verify PASS；host 22/22 ×2；mkv13 626/0；
+    NOVAZH2 270,774 B c8fea77b…、NOVAZH 751,530 B a6e747f1…（与 v4.97 相同）；NOVALUTS/IDX 未变。
+  - 验证：穷举 6,090 组合（中文/英文，含 +tone）0 截断（调试 host，不随固件）；截图见 预览/ 的 v4.98-chip-*；报告 v498-chip-text.md。
+  - 写卡（2026-12-29 13:00）：**3F66-CBCA** v4.97 → v4.98（写前根 32 / 非根 116；CFG 2,901 B、NOVA.NEW 2,900 B、NAMES 697 B、
+    LUT12/LUT13、LUTS、媒体未动；备份 `card-backup-G-3F66CBCA-v498-before-20261229/`（32 根 + 整个 LUTS）；
+    只改 NOVA13 + 两清单，10/10；after.json verification_ok=true；记录 work/v498-card-write-G-3F66CBCA/WRITE-RECORD.md）。
+    DD20-814C 本回合未挂载，仍 v4.97 + LUT12 青橙。**v4.98 未真机**。
+  - 未验证/风险：新暴露的 x=80..208,y=122..146 条带不在静态 NB_INFO / 已知 tab / gauge / audio / 录框内，但运行时直方图
+    touch record 未能在本地证明；建议开直方图/信息显示实拍确认胶囊未被让位或滑动（fallback (80,272) 静态安全）。
+    test/boot/emu_boot.py 与 test/hud/stub.c 已按 304×24 更新，但本环境无 unicorn/live dumps 未运行。Synchro Scan 分支仍不显示 LUT（未改）。
+  - 报告 v498-chip-text.md；历史见 v4.97 及更早。
+
+【v4.97】更新固件页删除二维码，改为 GitHub 仓库
+  - 用户要求：“删除更新固件页面中的二维码，改为我的github仓库，https://github.com/zxy-10/lumix-gx85-by-xhs-amobai”。
+  - “更新固件”页不再画二维码：删除 360×360 白卡/QR 行绘制、`src/update_qr.h`（QR 1-bit RLE，18,302 B 源码）和
+    `#include "update_qr.h"`。页面全宽改为：
+      GITHUB
+      Firmware updates / 固件更新
+      https://github.com/zxy-10/lumix-gx85-by-xhs-amobai
+      Open this link to check for updates. / 打开这个链接查看更新。
+      NOVA Chinese firmware / NOVA 中文固件
+    host 截图确认 F_MD 下整条 URL 不截断；Back/Fn2 返回逻辑未变。菜单项帮助改为
+    “Open the GitHub repository for firmware updates / 打开 GitHub 仓库查看固件更新”。
+  - 删除 XIAOHONGSHU / 小红书扫码 / 关注作者获取更新等 6 条译文；新增 3 条译文；`GITHUB` 与 URL 不翻译。
+  - 改动（main 75edec9；5 文件 +16/−338）：src/menu.c +8/−29、src/menu.h +1/−1、src/pages.c +1/−1、cn/lang/zh.txt +6/−12、
+    src/update_qr.h 删除 295 行。页面渲染函数/入口名仍为 `update_qr_draw` / `menu_update_qr`（调用不变）。
+  - 中文包：NOVAZH2.BIN 270,774 B SHA1 c8fea77bbe9bc42aff0c05e3b9cc4c214d90a002（788 strings/605 chars）；
+    NOVAZH.BIN 751,530 B SHA1 a6e747f13e89fbf126c1393407abf388dc5c0de2。
+  - 门禁（v4.97）：NOVA13 **576,772 B / SHA1 4b62384ad0c28e9b462ac5c6d380061083298fef /
+    SHA256 e0f3332d371269ee83e2721de4fe5ca958d93db0bf02c67cff03bc08599e563a**；
+    _end 0x900504，free 41,724，gcap 15,232，far_end 0x7ffc40；verify PASS；host 22/22 ×2；mkv13 626/0。
+  - host 验证截图：`work/v497-update-test/shots/update-page.png`（临时测试 token `J` 直接打开页面，非发布源码）；
+    指南 6 行截图见 v4.96；预览/：`v4.97-update-page-github.png`、`v4.97-import-guide-6-lines.png`。
+  - **写卡状态（v4.97 当时，截至 2026-12-29 00:10；3F66 现已由 v4.98 覆盖）**：
+      * **3F66-CBCA**：23:38 已写入 v4.97（v4.96 → v4.97；写前根 31 / 非根 113；CFG 2,903 B 6cea31a8…、NAMES 697 B `9f00a009…`
+        （含 `BLUENITE=青橙`）与 `BLUENITE.CUB` 未动；备份 card-backup-G-3F66CBCA-v497-before-20261228/（31 根 + 整个 LUTS）；
+        只改 NOVA13/NOVAZH/NOVAZH2/两清单，10/10；after.json verification_ok=true；记录 work/v497-card-write-G-3F66CBCA/WRITE-RECORD.md）。
+      * **DD20-814C**：23:55 已写入 v4.97（v4.94 → v4.97；写前根 24 / 非根 116，无 NOVAZH.BIN、有 NOVA.NEW；CFG 1,993 B、
+        NOVA.NEW 1,993 B、NAMES 663 B 未动；备份 card-backup-G-DD20814C-v497-before-20261228/（24 根 + LUTS）；
+        只改 NOVA13/NOVAZH2/两清单，10/10；after.json verification_ok=true；记录 work/v497-card-write-G-DD20814C/WRITE-RECORD.md）。
+      * **DD20 另加青橙 LUT12（00:10）**：根新增 `LUT12.GX3`（2,203 B，GX3 header `BLUENITE`，由用户 `Blue night.CUB` --fit 转 9×9×9）；
+        `LUTS\NAMES.TXT` 追加 `BLUENITE=青橙`（663→679 B）；备份 card-backup-G-DD20814C-BLUENITE-LUT12-before-20261229/。
+        **该 LUT 是卡上的用户数据，不在本包 21 个卡内文件中。**
+      * **写前 bug 检查**：v4.96/v4.97 未见阻塞 bug；DD20 无 NOVAZH.BIN 的副本能正常启动并显示中文；详见研究报告
+        v497-dd20-bugcheck.md、v497-bluenite-lut12-dd20.md。**v4.97 未真机**。
+  - 报告 v497-update-github.md、v497-dd20-bugcheck.md、v497-bluenite-lut12-dd20.md；历史报告见 v4.88–v4.96 与 v4.73 旧部分。
+
+【v4.96】导入说明去掉 3D LUT 行（现 6 行）；卡上 Blue night 文件名/NAMES 修正
+  - 用户要求：“改一下，把lut导入说明也改一下，去掉3dlut那一行”。说明页删除第 1 行
+    “3D LUT = 调色滤镜：.CUB 文件改变画面颜色；只支持 3D 表。”，保留 6 行并加大行距（y+40+i*50，全亮色 F_SM）。
+    转换页的技术提示仍保留。改动（main 8b78484；1 文件 +3/−4）；NOVA13 583,700 B / 69c77ab3…，free/gcap 不变
+    （34,812 / 8,256），NOVAZH/NOVAZH2 不变；host 22/22；截图 v4.96 guide-open（6 行）。
+  - 同一轮按用户授权修正其卡上文件：`LUTS\Blue night.CUB` → `LUTS\BLUENITE.CUB`（合法 8.3 文件名），
+    `LUTS\NAMES.TXT` 的 `Blue night＝青橙` → `BLUENITE=青橙`（半角等号）；原文件备份在
+    work/v496-blue-night-fix/backup/，详见 FIX-RECORD。**未自动导入/转换**。
+  - v4.96 写卡：23:32 只写 NOVA13 + 两清单（NOVAZH/NOVAZH2 不变）；备份 card-backup-G-3F66CBCA-v496-before-20261228/
+    （31 根 + LUTS）；after.json verification_ok=true。记录 work/v496-card-write-G-3F66CBCA/；脚本 write_card_v496_G_3F66CBCA.py。
+  - 随后又被 v4.97 覆盖；卡上最终为 v4.97。
+
+【v4.95】导入说明改成小白能照做的 7 行
+  - 用户上一轮问“我还是没看懂这个导入说明，3Dlut是什么，中文名应该怎么导入”，随后要求
+    “修改一下导入说明，要小白也能看懂怎么导入”。
+  - 实时 LUT 整页顶栏“导入说明 / Import guide”按钮不变，点开改为 7 行（F_SM，全亮色）：
+      1. 3D LUT = 调色滤镜：.CUB 文件改变画面颜色；只支持 3D 表。
+      2. 1) 把 .CUB 复制到卡的 LUTS 文件夹，例如 CP200.CUB。
+      3. 文件名：1-8 位英文/数字；不是 .cube。
+      4. 2) 在本页点“导入卡上 LUT”，再点“是，继续”。
+      5. 3) 转完后在下面列表点新 LUT 就能用。原 .CUB 会删除，先备份！
+      6. 中文名：用记事本打开 LUTS\NAMES.TXT，加一行 CP200=中文名，保存重启。
+      7. 等号左边写 LUT 英文名（如 CP200），不是 LUT13 槽位号。
+    左上返回/Fn2 返回；紧凑 Peek 不显示此按钮。
+  - 转换页共享同一批新文案（文件名、中文名、3D LUT 解释、转完/删除/备份提示）；删除了小白难懂的
+    “机内硬件固定 9x9x9”技术提示。文件名校验、LUT_3D_SIZE 2-65 错误诊断、导入/转换逻辑均未改。
+  - 改动（main 29fc310；2 文件 +30/−31）：src/menu.c +16/−15（7 行指南、排版、转换页共享文案）、
+    cn/lang/zh.txt +14/−16（7 对指南译文；删 4 条旧指南/硬件提示译文；Import guide 保留）。
+  - 中文包：NOVAZH2.BIN 271,692 B SHA1 6540f4d1611addb0e9bb567d0a1064f3486d5c99（791 strings/607 chars）；
+    NOVAZH.BIN 753,596 B SHA1 a1949901a80a52d317422cd67d603509822f9f75。
+  - 门禁：NOVA13 583,740 B / SHA1 d2ab5d697ca4cb7401bbd17c343fd2c6be81285f /
+    SHA256 efdb20580c758cf959390f85d3e9908c1b3401692bf8d8f4ca7748dc638d6eac；
+    _end 0x902004，free 34,812，gcap 8,256，far_end 0x7ffc40；verify PASS；host 22/22 ×2 deterministic；
+    mkv13 626/0 unresolved。首次 7 行初稿 gcap 7,936 不过；删转换页技术提示并压缩措辞后通过。
+  - 界面验证（host sim）：`work/v495-guide-test/shots/` 的 lut-page.png（顶部按钮）、guide-open.png
+    （7 行全部完整）、guide-back.png（返回）；转换页 converter2.png 用临时 fakecube 测试副本截图
+    （host 的 fs_find 是 stub，只用于显示确认弹窗/转换页，不是导入功能验证）。预览/：
+    v4.95-guide-before-v4.94.png、v4.95-guide-after-v4.95.png、v4.95-live-lut-guide-button.png、
+    v4.95-converter-page.png。
+  - **写卡**：23:15 已写 3F66-CBCA（v4.94 → v4.95）；写前根 31（LUT01..13，无 LUT14）/ 非根 112（NAMES.TXT 701 B、
+    用户新增 Blue night.CUB 961,040 B）；CFG 2,921 B 5070cd87…、NAMES.TXT（含 GoldAutumn=金秋、Blue night＝青橙）、
+    Blue night.CUB 均未动；备份 card-backup-G-3F66CBCA-v495-before-20261228/（31 根 + 整个 LUTS）；只改
+    NOVA13/NOVAZH/NOVAZH2/两清单（10/10）；after.json verification_ok=true；记录 work/v495-card-write-G-3F66CBCA/WRITE-RECORD.md。
+    DD20-814C 仍 v4.93。**v4.95 未真机**。
+  - 本轮报告：v495-import-guide.md；历史报告见 v4.88–v4.94 与 v4.73 旧部分。
+
+【v4.94】实时 LUT 页顶部“导入说明”指南 + 导入弹窗改为 .CUB
+  - 用户要求：“修改固件，在实时lut页面顶部加入一个导入说明书，点击可以查看导入lut的方法和文件格式，字数尽量精简，
+    另外点击导入卡上lut时的弹窗也改，应该是.CUB 而不是.cube。”
+  - 实时 LUT 整页顶部（标题和时钟之间）新增“导入说明 / Import guide”按钮。点开是 4 行精简指南：
+      1. 文件名：1-8 位字母/数字，如 FUJICC.CUB（只认 8.3 的 .CUB，不是 .cube）
+      2. 3D LUT 格式：LUT_3D_SIZE 2-65（推荐 33x33x33）；机内表 9x9x9；不支持 1D/shaper
+      3. 点“导入卡上 LUT”转换；源 .CUB 会删除，请先备份
+      4. 中文名：\LUTS\NAMES.TXT，每行一个，如 FUJICC=富士CC
+    左上返回 / Fn2 回到实时 LUT；紧凑 Peek 预览页不显示此按钮。
+  - “导入卡上 LUT”确认弹窗改为：将转换 \LUTS 内全部 .CUB；转换成功的 .CUB 会从卡上删除，请先保留电脑备份。继续？
+    无 .CUB 提示、转换页文案、卡 LUT 管理帮助里的 .cube 也统一为 .CUB（读 LUT 失败诊断的“3D .cube”是格式术语，未改）。
+  - 改动（main de225ea；3 文件 +55/−29）：src/menu.c +29/−10（T_LGUIDE/按钮/指南页/文案），
+    src/pages.c +3/−3（帮助），cn/lang/zh.txt +23/−16（.CUB 译文、Import guide、GoldAutumn 合并、指南译文/精简）。
+  - 中文包：NOVAZH2 271,926 B SHA1 ae66b1ca3eb32e46376644905f5cfce63c28e3d4（789 strings / 608 chars；
+    含金秋字形与导入说明；zh_verify 0 mismatch）；NOVAZH 756,006 B SHA1 df682993…。
+    旧 v4.93 包的 NOVAZH2 不含金秋字形；v4.94 新包已修复。
+  - 门禁：NOVA13 583,572 B / SHA1 2e29837173cba845e97e26c03e4ca0a55d74c2b7 /
+    SHA256 6e976c92058598986a6bf454a014944c162c56aac58f4ed0e439114875758a8d；
+    _end 0x901f84，free 34,940，gcap 8,576，far_end 0x7ffc40；verify PASS；host 22/22 ×2 deterministic；mkv13 626/0。
+    首版多加 4 条新译文/长文案曾令 gcap 7,872 < 8,192；改为复用现有字符串+精简转换页两条文案后通过。
+  - 验证（host sim）：点击顶部按钮打开指南页、点返回回到实时 LUT；无 .CUB 的 toast 与确认弹窗均显示 .CUB
+    （确认弹窗截图用临时 fakecube-tree 把 cube 计数置 1；host 的 fs_find 是 stub）。截图在 预览/：
+    v4.94-live-lut-import-guide-button.png、v4.94-import-guide-page.png、v4.94-import-confirm-CUB.png、v4.94-import-no-CUB-toast.png。
+  - **写卡**：22:44 已写 **3F66-CBCA**（v4.90 → v4.94；写前根 32 / 非根 111，含用户新增 LUT14 CP200、CFG `5070cd87…` `lut=0,look=0` 未动；
+    备份 card-backup-G-3F66CBCA-v494-before-20261228/）；只改 NOVA13、NOVAZH、NOVAZH2、两清单，10/10；after.json verification_ok=true。
+    DD20-814C 未挂载仍 v4.93。**v4.94 未真机**。
+
+【v4.93】照片页两个 Photo Style 开关改为常开并从菜单移除
+  - 用户要求：“照片菜单中的两个照片风格全部默认开启，从菜单中移除选项，然后写卡”。
+  - 照片页（Photo）的“照片风格”标题下原来只有两条开关：
+      * “Cinelike D / V in Photo Style” → cfg.cinelike：把相机隐藏的 Photo Style 8/9 加进相机自己的菜单；
+      * “L.Monochrome D in Photo Style” → cfg.lmonod：把相机的 L.Monochrome 行换为 Panasonic L.Monochrome D 曲线。
+    两条选项连同“照片风格”分组标题已删除；页面直接从“照片细节”开始（1/10 → 1/8）。
+  - 改法（main aa15e85；3 文件 +15/−10）：src/pages.c 删两行/标题及只被 Cinelike 使用的 native_changed()；
+    src/feat.c 的 CFG_ITEMS 删 X(lmonod,0,1)、X(cinelike,0,1)，feat_defaults() 设 cfg.cinelike=1、cfg.lmonod=1，
+    并更新 img_effect_set() 注释；src/preset_cfg.h 删旧 lmonod=0、cinelike=0 两行。
+  - 旧 CFG/默认：旧卡 cinelike=0、lmonod=0 是未知键被忽略 → 启动即 1/1；保存不再写这两个键（120→118 行）。
+    无 CFG 走 PRESET_CFG 也是 1/1；Reset NOVA settings 同样 1/1。cinelike 默认每次启动调用 feat_apply_native()
+    （p_cinelike(1)+pstyle_names_enable(1)；native patch 失败才在内存清 0，不持久化）。lmonod 常开使
+    img_effect_set() 每轮为真 → 既有 boot_look 延迟 feat_apply_look() 安装 L.Monochrome D 行（沿用既有
+    fine_active()/!lrec 条件：需胶片或 Live LUT 激活，本卡 look=0/lut=79 有 Live LUT；v4.90 起该路径无 HUD note）。
+    未改两个功能本身、画面效果、录制/Hidden quality/look/LUT 逻辑。
+  - 验证（host，未真机）：SIM_BOOT_APPLY=1 + 旧 CFG lmonod=0/cinelike=0 → 探针显示 cinelike=1 lmonod=1、
+    p_cinelike(1)；Live LUT 活跃时显示 LMONOD call；修改一个设置触发保存后，新 CFG 118 行、两键消失、nr_mode=2、
+    结尾 end。截图 v4.92 照片页（1/10，两条均“关”）→ v4.93（1/8，直接照片细节）。旧 emu.py 交互步骤未改/未跑。
+  - 门禁：NOVA13 583,012 B / SHA1 0276f4dc935e532344757bd9fd28311d5cbac488 /
+    SHA256 886700043ce924ed24ccbf2cfbeb056d7ad792f7a7c693818b64175580c5240c；
+    _end 0x901d44，free 35,516，gcap 9,152（较 v4.92 +960），far_end 0x7ffc40；verify PASS；
+    host 22/22 ×2 deterministic；mkv13 626/0。数据包不变（NOVAZH2 270,668 B bc7df836…）。
+  - 写卡：21:08 DD20-814C（写前 v4.92 f82ee7de…；根 24（含用户新增 NOVA.NEW）/ 非根 112；
+    NOVA.CFG 025b833e… 2027 B 与 NOVA.NEW 21fdaef5… 2027 B 均未动）→ v4.93；只改 NOVA13 + 两清单，10/10；
+    备份 card-backup-G-DD20814C-v493-before-20261228/（24 根 = v4.92，含 CFG/NEW）。
+    记录 work/v493-card-write-G-DD20814C/WRITE-RECORD.md。3F66-CBCA 未挂载仍 v4.90。**未真机**。
+
+【v4.92】状态胶囊：胶片 + Live LUT 同时启用时两个名字都显示
+  - 用户要求：“lut和胶片同时使用时，胶囊应该要同时显示”。
+  - 复现（v4.91 host，卡 look=5 Portrait 400 NC + lut=78 电影，中文激活）：176×28 胶囊只显示
+    “LUT 电影”，胶片 Portrait 400 NC 被丢掉（旧截图英文 LUT Movie）。短名组合如
+    “Cine 500T · LUT Movie”本来放得下，所以能显示两个。
+  - 原因：feat_chip_text() 本来合成 “Portrait 400 NC · LUT 电影”，但 feat_draw_chip() 在 F_XS
+    144 px 仍放不下时循环 chip_after_sep() 只保留 “ · ” 后的 LUT 名（旧 b179 逻辑）。
+  - 改法（main 1361bcd；3 文件 +25/−19）：
+      * src/feat.c feat_chip_text()：show_look && show_lut 且 F_XS 完整文本 >144 px 时，把胶片
+        文本（tone 若开则带 +tone）与经 tr() 的 LUT 名分别按宽度截断；各有一半预算，若一边更短
+        则把余量让给另一边（本机 room=110 px）。g_fit() 做 UTF-8 安全省略号。合成仍为
+        “胶片… · LUT 名字…”，两个名字都保留；短组合的字符串与绘制保持完全不变。
+      * src/gfx.c / gfx.h：原 static fit() 导出为 g_fit(f,s,track,maxw,buf,n) 供复用；原
+        g_textb_fit / g_textb_cfit 行为不变。
+      * src/feat.c feat_draw_chip()：删除 chip_after_sep() 和“只保留尾部”的 while 循环；
+        F_SMALL→F_XS，超宽交给末尾 g_textb_fit 截断；不再删掉胶片名。
+  - 结果：`Portrait 400… · LUT 电影`（中文 host 截图；胶片名和 LUT 名都在，胶片名省略收窄）。
+    初版按比例+未翻译宽度曾显示 “LUT M…”，已改为半宽+余宽让给短段、并按 tr() 后宽度截断。
+  - 已知副作用：删除 chip_after_sep 后，其它超宽单行 chip（如 Synchro Scan + 胶片名）现在从
+    末尾截断，而不是只留尾部；本卡 sscan=0，常规 film+LUT 走两段截断。`.cube` LUT 预热行为不变。
+  - 门禁：NOVA13 583,756 B / SHA1 f82ee7de45bd2fb5a517d4e52a185ca914919de7 /
+    SHA256 0f25a98cdaa0affa3e1311dfd93907180c12483e5f695b7206e5d2159ee6eb69；
+    _end 0x902104，free 34,556，gcap 8,192（恰等于下限 8,192，余量 0），far_end 0x7ffc40；
+    verify PASS；host 22/22 ×2 轮 deterministic；mkv13 626/0。**gcap 余量 0，再加代码须先腾内存**。
+  - 写卡：17:58 DD20-814C（写前 v4.91 fa94…；根 23 / 非根 105；CFG 223911a7… 未动）→ v4.92；
+    只改 NOVA13 + 两清单，10/10；备份 card-backup-G-DD20814C-v492-before-20261228/（v4.91 根 23）。
+    记录 work/v492-card-write-G-DD20814C/WRITE-RECORD.md。3F66-CBCA 未挂载仍 v4.90。
+    **v4.92 未真机**（v4.91 也未收到真机复测）。
+
+【v4.91】长按 Fn2 / PLAY 直进 Peek 的快速切换卡顿修复
+  - 用户反馈（v4.90 3F66-CBCA）：“快速切换 LUT 和胶片又开始出现偶发卡顿了”；场景是长按 Fn2 的
+    Live LUT 预览和长按 PLAY 的胶片架预览，快速点按，两种都会卡。
+  - 根因：这两条长按入口走 open_peek() 直接进 compact Peek，从不经过完整 LUT/胶片页，所以
+    v4.72/v4.73 的“整页空闲预热”没有跑；compact 的 ±2 预取要等 80 ms、无 pending look、
+    无按键，快速点按时 pf_t0 每步重置、look 持续 pending，预取基本不跑。于是快速切换在 apply
+    当帧才从 SD 读表（每张约 7–40 ms）→ 偶发掉帧。实测 v4.73 的预取代码与 v4.90 完全相同，
+    这是 v4.73 报告“仍有的边界”里写明的直进 Peek 遗留，不是 v4.90 新回归。
+  - 改法（src/menu.c，仅 +16/−1）：在 open_peek() 末尾增加 preview_peek_warm_list()，只在
+    长按 PLAY（胶片架）/ Fn2（Live LUT）直进 Peek 时，先把当前列表的表同步预热到已有的 53 槽
+    缓存；胶片架还会预热当前 Live LUT 表，LUT 页还会预热当前胶片表（film+LUT 叠加时两张都要）。
+    缓存用已有 feat_preview_warm_film()/feat_preview_warm_lut()，命中不读卡；不新增缓冲区。
+  - 影响：首次直接进 Peek 若缓存冷，可能多停一小下（一次性预热当前组/列表后即显示预览）；
+    已缓存时无成本；之后快速点按不应再在 apply 帧读卡。不改整页预热、look/LUT apply 逻辑、
+    Hidden quality 状态机、录制逻辑；不改变菜单画面。
+  - 主机仿真 A/B（SIM_BOOT_APPLY=1，本卡 look=0/lut=78，长按直进 → 20 次 Down 快速点按）：
+      LUT 直进 gap100ms：v4.90 的 apply 帧真实 SD miss 8/10；v4.91 0/10（总预热读 13）。
+      胶片直进 gap100ms：v4.90 4/4；v4.91 0/4（总预热读 6：5 部片 + 当前 LUT）。
+      gap 67/100/150 × 启动后等 0/3/10 tick 共 18 组，v4.91 apply 帧 SD miss 全为 0。
+      其中内建 V-Log 的 2 张内存表（不读 SD）已单独剔除，不计入 miss。
+  - 未做：`.cube` LUT / V-Log base 卡 LUT 仍不预热（feat_preview_warm_lut 既有约束，不能在此
+    解析 .cube；这类 LUT 首切仍可能慢一次）。真机 SD 耗时/首次进入手感未量，需用户复测。
+  - 构建：NOVA13 583,404 B / SHA1 fa940285521717551b34616c3f7bd564c370c9cf /
+    SHA256 f9a071f2abe7309dbc7b910ff3adaef1ad7e59e2fd731ee7cecd19382e0373bb；
+    _end 0x901f84，free 34,940（≥30,000），gcap 8,576（≥8,192），far_end 0x7ffc40；
+    verify PASS；host 22/22 ×2 轮 deterministic；mkv13 626/0 unresolved。数据包未变。
+  - 写卡：DD20-814C（64GB exFAT；写前 v4.89）→ v4.91；3F66-CBCA 未挂载，仍 v4.90（用户已报告
+    HUD note 修复正常）。v4.91 **未真机**；请上机复测：长按 Fn2 / PLAY，立刻快按与停一下再快按，
+    LUT 与胶片都试，反馈还有没有卡/是否只是首次进预览稍慢。
+
+【v4.90】去掉延迟 look 应用的 4.5 s 警告样式 HUD note（“状态胶囊红闪/太长”）
+  - 现象：Film 列表切内置胶片/切 LUT、关闭菜单回拍摄画面后，顶部出现 640×48 长条（橙红 T.warn
+    圆点，4.5 s），看起来像状态胶囊红闪且太长；正常 176 px 胶囊是主题色 T.accent。
+  - 根因：Film shelf 切胶片只排队（feat_look_defer），关闭菜单后 look_flush(0) → feat_apply_look()
+    → menu_toast(feat_status(),4500) → 菜单已关 → HUD note；boot_look 延迟应用分支同款 toast。
+  - 改法（src/feat.c）：look_flush() 只在菜单仍打开时 toast（!peek && menu_is_open()）；
+    feat_tick 的 boot_look 分支删掉 4500 ms toast，只保留 feat_apply_look()。正常 176 px
+    状态胶囊（胶片/LUT 名）不变；真正的告警 note、feat_note/feat_draw_note 未改。
+  - 证据：host 仿真 A/B 圆点 v4.89 RGB(255,122,69)（warn）→ v4.90 RGB(113,57,146)（theme10 accent）；
+    用户已在 3F66-CBCA 上报告“现在正常了”（指该 HUD note 问题）。详见 研究报告/v490-hud-note.md。
+
+【v4.89】R1 隐藏补丁拆除 + R2 中文加载重试
+  - R1：vq_trace_tick 清理隐藏补丁不再要求 S+0x15c==5（MP4）；hidden→Rec Format 切走后回 Camera
+    不会残留 ql/qv。
+  - R2：cn_tick 在相机语言中文但 cn_active()==0 时，每 500 ms 重试 cn_load()；一次瞬态加载失败
+    不再让整次启动的 NOVA 菜单停在英文。
+  - 证据：工作区 v488-review2.md；已写 3F66/DD20 的 v4.89（DD20 之后会被 v4.91 覆盖）。
+
+【v4.88】Hidden quality 状态机加固
+  - 排队 job 用 cfg.vq 代际校验；vq_set_job 加录制守卫；hidden FHD→Camera 等 restore setter
+    完成后再由 tick 拆隐藏校验补丁（修复回落 4K24 的窗口）；restore 入队失败保留 vq_saved 并
+    每 500 ms 重试；重复 vq 键以最后一条决定有效性；录制中阻止 Reset NOVA settings；
+    清理重复 qv_on 声明。
+  - 仍未做（已知遗留）：setter 后回读 0x1db/0x8f5 并回滚、br_apply 原值快照/校验、全 8 副本
+    漂移检查、跳过冗余 setter/br_apply、中文 Toast/help、旧 emu 断言、R3 restore 录制守卫。
+
+【v4.87】4K30 125M 正式版（qid 0x25）
+  - 4K30 125M 真正走通：此 NTSC 机身的 4K30 qid 是 **0x25**（不是 0x24；0x24 会被相机写回
+    0x28 → 4K24）。流程：写 8 份 0x25 → QL_SET(0x25) → br_apply → 最后拆 ql/qv 补丁。
+  - v4.86 诊断版真机自动从启动 4K24 状态切 4K30：P1000221.MP4 = 6.0060 s / 3840×2160 /
+    29.97 fps / 视频 114.42 Mbps / PANA QFH / rate 0x42（v4.87 去掉诊断，保留 qid 0x25 + 流程）。
+  - 菜单顺序固定：Camera menu → 4K 30p 125M → FHD 60p 200M ALL-I → FHD 30p 200M ALL-I →
+    FHD 24p 200M ALL-I → FHD 60p 100M → FHD 30p 100M → FHD 24p 100M → FHD 60p 50M → FHD 30p 50M。
+  - cfg.vq：0=Camera menu、1=4K30 125M、2..9=FHD；cfgreg=6；旧 cfgreg<6 迁移见 README。
+  - **4K150/200 禁用**（v4.80 实验及 4K200 直接冷启动都曾卡死，回滚）；无 4K24 125M（用户放弃）；
+    200M 只有原生 FHD 200M ALL-Intra。4K30 125M 机身回放**尚未获用户确认**。
+
+【v4.80–v4.86】（过程/已废弃）
+  - v4.80 4K bitrate 实验（150/200）导致停止录制卡死，已 revert；v4.82 把 4K30 125M 整合进
+    Hidden quality；v4.83 置顶并改正切换；v4.84 按用户要求把 4K30 125M 放在 Camera 正下方；
+    v4.85/v4.86 诊断定位 qid 0x24 → 0x25。4K24 125M 不提供。
+
+【v4.74–v4.79】（基础整理与胶片数据）
+  - 四档锐度（静帧 still_sharp / 视频 texture）跨重启保留；旧四档 Low(1) 归为新默认 1（避免
+    老卡突然变软）；锐度长标签/胶囊/预览布局适配。
+  - v1.3-only：v1.2 / NOVA12 / CARD=1 退役，构建拒绝 FW=12；v4.77 起有 verify_v13 严格门禁。
+  - 胶片 manifest 管治、X-Pro 200S 修正、自引用变体清理；v4.78 曾恢复 B&W，v4.79 按用户要求
+    **全部删除黑白**：70 looks（无 B&W）、72 LUT；当前数据包 270,668 B / 159,272 B / 1,448 B。
+  - 中文、自定义快门声、颗粒/光晕、日期水印、峰值对焦增强、水平仪、Live LUT 等定制特性沿用
+    v4.73 及更早（见 安装说明.txt 与历史报告）。
+
+【限制与已知问题】
+  - v1.3 only：GX80/GX85/GX7 Mark II；不适用于 v1.2，不再有 NOVA12.BIN。
+  - 4K150/200 禁试；4K 最高已验证 125M（4K30）；无 4K24 125M；200M 仅原生 FHD ALL-Intra。
+  - 用户已确认 v4.90 HUD note 修复在 3F66 上正常；v4.91 直进 Peek 预热、v4.92 双名胶囊、v4.93 照片页常开、v4.94 导入指南/弹窗、v4.95 小白版导入说明、v4.96 六行说明、v4.97 GitHub 更新页与 v4.98 完整双名胶囊均仅
+    主机仿真验证，**未真机**；完整矩阵、机身回放未全部确认。
+  - **独立审查（task-24，v4.90，PASS WITH RISKS，无 P0/P1 阻塞）新发现两项 P2 未在 v4.91–v4.98 修复**：
+      F1：菜单关闭后/开机延迟 apply 的失败诊断文字（缺 NOVALUTS.BIN、坏 LUT、hook 异常）不再
+          显示；正常成功提示/状态胶囊不受影响（仅 v4.90 失败路径反馈回退）。
+      F2：pending Live LUT 可能被丢弃（既有）：如 Live LUT 页切换 LUT 后，在菜单内转去 Film 页
+          选胶片，再关菜单——look_arm(0) 会丢掉尚未 apply 的 LUT 选择；boot_look/video_guard
+          分支也会丢弃 pending LUT。上述为 P2，不影响常规切换/录制安全。
+    详见 研究报告/final-v490-review.md。
+  - 既有 P2 风险（未修）：R3 restore job 无录制守卫、setter 回读/回滚、br_apply 原值校验/快照、
+    全 8 副本漂移检查、3 条中文 Toast/help、旧 emu 断言等（task-18 剩余）。
+  - `.cube` LUT 不参与预览预热；首切仍可能读卡一次。`.GX3`/内置 pack 表可预热。
+  - 旧 emu.py 里两个已移除菜单标签的交互步骤未更新、未运行；它不在 host 22 例回归内（host 回归通过）。
+  - 预览内直接断电可能丢最后一次预览选择（v4.72 起）；正常退出预览/关菜单会保存。
+
+【构建与验证（v4.98）】
+  - 主分支 main：13eb4f1（修复）+ 29f62d4（docs）；父 75edec9 v4.97。
+  - 改动：src/feat.c 24+/31−、src/feat.h +2、src/ovl.c +14/−9、src/hud.c +5/−2、src/hud.h 1 行；host/sim.c、host-patches/host/sim.c、
+    test/boot/emu_boot.py、test/hud/stub.c、docs/ENGINEERING-NOTES.md 同步。
+  - NOVA13.BIN 576,476 B / SHA1 3e963187a08380371e648940f1e8f5b3d553484f / SHA256 f680e120e0d9ac33b746549efd4f1f6109255147460828022a1be026121a1660。
+  - verify_v13.py：RESULT PASS；_end 0x901cc4；free 35,644 B；gcap 9,152 B；far_end 0x7ffc40；mkv13 626/0。
+  - host 回归：22/22 PASS，two-run deterministic True（work/v498-host-regression/REPORT.md；HEAD 29f62d4 clean）。
+  - 写卡：13:00 3F66-CBCA（v4.97 → v4.98）；只改 NOVA13 + 两清单；备份 card-backup-G-3F66CBCA-v498-before-20261229/（32 根 + 整个 LUTS）；
+    写后卡副本 host sim：card_luts=13，`Portrait 400 NC · LUT 金秋`。
+  - 预览/：v4.98-chip-*；报告 v498-chip-text.md。
+
+【构建与验证（v4.97，历史）】
+  - 主分支 main：75edec9（feat/v497-opt 快进；父 8b78484 v4.96）。
+  - 改动：5 文件 +16/−338：src/menu.c +8/−29、src/menu.h +1/−1、src/pages.c +1/−1、cn/lang/zh.txt +6/−12、src/update_qr.h 删除 295 行。
+  - NOVA13.BIN 576,772 B / SHA1 4b62384ad0c28e9b462ac5c6d380061083298fef /
+    SHA256 e0f3332d371269ee83e2721de4fe5ca958d93db0bf02c67cff03bc08599e563a。
+  - verify_v13.py：RESULT PASS；_end 0x900504；free 41,724 B；gcap 15,232 B；far_end 0x7ffc40；mkv13 626/0。
+    NOVAZH2 270,774 B c8fea77b…（788 strings/605 chars）；NOVAZH 751,530 B a6e747f1…；数据包 NOVALUTS/IDX 未变。
+  - host 回归：22/22 PASS，two-run deterministic True；“更新固件”页用临时测试 token 截图，URL 完整。
+  - 写卡：23:38 3F66-CBCA（v4.96 → v4.97）；只改 NOVA13/NOVAZH/NOVAZH2/两清单，10/10；before/after verification_ok=true；
+    备份 card-backup-G-3F66CBCA-v497-before-20261228/（31 根 + 整个 LUTS）；记录 work/v497-card-write-G-3F66CBCA/WRITE-RECORD.md。
+  - 预览/：v4.97-update-page-github.png、v4.97-import-guide-6-lines.png；报告 v497-update-github.md。
+
+【构建与验证（v4.96，历史）】
+  - 主分支 main：8b78484（feat/v496-opt 快进；父 29fc310 v4.95）。
+  - 改动：src/menu.c +3/−4（删除指南首行、6 行间距/预热计数）。
+  - NOVA13.BIN 583,700 B / SHA1 69c77ab3f893dd0d9f0576f22f08e14c3af824dc；free 34,812、gcap 8,256；verify PASS；host 22/22 ×2。
+  - 写卡：23:32 3F66-CBCA（仅 NOVA13 + 两清单；备份 card-backup-G-3F66CBCA-v496-before-20261228/）。
+  - Blue night 修正：LUTS/Blue night.CUB → BLUENITE.CUB；NAMES 的 `Blue night＝青橙` → `BLUENITE=青橙`；原文件备份在
+    work/v496-blue-night-fix/backup/；未自动导入。
+  - 报告 v496-import-guide.md；随后被 v4.97 覆盖。
+
+【构建与验证（v4.95，历史）】
+
+  - 主分支 main：29fc310（feat/v495-opt 快进；父 de225ea v4.94）。
+  - 改动：2 文件 +30/−31：src/menu.c +16/−15、cn/lang/zh.txt +14/−16。
+  - NOVA13.BIN 583,740 B / SHA1 d2ab5d697ca4cb7401bbd17c343fd2c6be81285f /
+    SHA256 efdb20580c758cf959390f85d3e9908c1b3401692bf8d8f4ca7748dc638d6eac。
+  - verify_v13.py：RESULT PASS；_end 0x902004；free 34,812 B；gcap 8,256 B；far_end 0x7ffc40；
+    mkv13 626/0 unresolved。NOVAZH2 271,692 B 6540f4d1…（791 strings/607 chars）；
+    NOVAZH 753,596 B a1949901…；数据包 NOVALUTS/IDX 未变。
+  - host 回归：快照与 main 合并后均 22/22 PASS，two-run deterministic True。
+  - 说明：首版 7 行 + 全部技术说明 gcap 7,936 < 8,192；删除转换页“硬件固定 9x9x9”提示、
+    压缩指南措辞（不删 3D LUT 解释、.cube 提醒、中文名写法）后通过。指南不再写 LUT_3D_SIZE 数值，
+    但转换错误诊断仍会说明 size must be 2..65。
+  - 写卡：23:15 已写 3F66-CBCA（v4.94 → v4.95）；写前根 31（LUT01..13，无 LUT14）/ 非根 112，
+    NAMES.TXT 701 B、Blue night.CUB 961,040 B；CFG 2,921 B 5070cd87… 未动；备份 card-backup-G-3F66CBCA-v495-before-20261228/
+    （31 根 + 整个 LUTS）；只改 NOVA13/NOVAZH/NOVAZH2/两清单（10/10）；after.json verification_ok=true。
+    记录 work/v495-card-write-G-3F66CBCA/WRITE-RECORD.md。DD20-814C 仍 v4.93。
+  - 预览/：v4.95-guide-before-v4.94.png、v4.95-guide-after-v4.95.png、v4.95-live-lut-guide-button.png、
+    v4.95-converter-page.png；报告 v495-import-guide.md。
+  - 本轮报告：v495-import-guide.md；历史报告见 v4.88–v4.94 与 v4.73 旧部分。
+
+【构建与验证（v4.94，历史）】
+  - 主分支 main：de225ea（feat/v494-opt 快进；父 aa15e85 v4.93）。
+  - 改动：3 文件 +55/−29：src/menu.c +29/−10、src/pages.c +3/−3、cn/lang/zh.txt +23/−16。
+  - NOVA13.BIN 583,572 B / SHA1 2e29837173cba845e97e26c03e4ca0a55d74c2b7 /
+    SHA256 6e976c92058598986a6bf454a014944c162c56aac58f4ed0e439114875758a8d。
+  - verify_v13.py：RESULT PASS；_end 0x901f84；free 34,940 B；gcap 8,576 B；far_end 0x7ffc40；
+    mkv13 626/0 unresolved。NOVAZH2 271,926 B ae66b1ca…（789 strings/608 chars）；NOVAZH 756,006 B df682993…；
+    zh_verify 0 mismatch；数据包 NOVALUTS/IDX 未变。
+  - host 回归：快照与 main 合并后均 22/22 PASS，two-run deterministic True。
+  - 预览/：v4.94-live-lut-import-guide-button.png、v4.94-import-guide-page.png、
+    v4.94-import-confirm-CUB.png、v4.94-import-no-CUB-toast.png；报告 v494-import-guide.md。
+  - 写卡：22:44 **3F66-CBCA**（写前 v4.90 a030c222…、根 32（含金秋 LUT13、LUT14 CP200）/ 非根 111、CFG 5070cd87… 2,921 B 未动；
+    备份 card-backup-G-3F66CBCA-v494-before-20261228/：32 根 + NAMES）→ v4.94；只改 NOVA13/NOVAZH/NOVAZH2 + 两清单（10/10）；
+    写后根 32 / 非根 111；after.json verification_ok=true。DD20-814C 未挂载仍 v4.93。
+  - 本轮报告：v494-import-guide.md；历史报告见 v4.88–v4.93 与 v4.73 旧部分。
+
+【构建与验证（v4.93，历史）】
+  - 主分支 main：aa15e85（feat/v493-opt 快进；父 1361bcd v4.92）。
+  - 改动：3 文件 +15/−10：src/feat.c +12/−3、src/pages.c +3/−5、src/preset_cfg.h +0/−2。
+  - NOVA13.BIN 583,012 B / SHA1 0276f4dc935e532344757bd9fd28311d5cbac488 /
+    SHA256 886700043ce924ed24ccbf2cfbeb056d7ad792f7a7c693818b64175580c5240c。
+  - verify_v13.py：RESULT PASS；_end 0x901d44；free 35,516 B；gcap 9,152 B（较 v4.92 的 8,192 +960）；
+    far_end 0x7ffc40；NOVAZH2 3630/3630 字形；mkv13 626/0 unresolved。
+  - host 回归：快照与 main 合并后均 22/22 PASS，two-run deterministic True。
+  - 数据包与 v4.92 相同：NOVAZH2 270,668 B bc7df836…；NOVALUTS 159,272 B e307c3d5…；
+    NOVALUTS.IDX 1,448 B e48a9b4b…。
+  - 照片页复现/验证：预览/ `v4.93-photo-page-before-v4.92.png`（旧 1/10，Photo Styles 两条“关”）→
+    `v4.93-photo-page-after-v4.93.png`（新 1/8，从“照片细节”开始）；报告 v493-photo-styles.md。
+  - 写卡：21:08 DD20-814C（写前 v4.92，根 24（含 NOVA.NEW）/ 非根 112，CFG 025b833e… 2027 B、
+    NOVA.NEW 21fdaef5… 2027 B 均未动）→ v4.93；只改 NOVA13 + 两清单，10/10；after.json verification_ok=true；
+    备份 card-backup-G-DD20814C-v493-before-20261228/（24 根 = v4.92）。3F66-CBCA 未挂载仍 v4.90。
+  - 本轮报告：v493-photo-styles.md；历史报告见 v4.88–v4.92 与 v4.73 旧部分。
+
+【构建与验证（v4.92，历史）】
+  - 主分支 main：1361bcd（feat/v492-opt 快进；父 d5143b6 v4.91；v4.91 父 9a66c23 v4.90）。
+  - 改动：3 文件 +25/−19：src/feat.c +21/−16、src/gfx.c +3/−3、src/gfx.h +1；git 其余干净。
+  - NOVA13.BIN 583,756 B / SHA1 f82ee7de45bd2fb5a517d4e52a185ca914919de7 /
+    SHA256 0f25a98cdaa0affa3e1311dfd93907180c12483e5f695b7206e5d2159ee6eb69。
+  - verify_v13.py：RESULT PASS；_end 0x902104；free 34,556 B；gcap **8,192 B**（=门限，
+    余量 0）；far_end 0x7ffc40；NOVAZH2 3630/3630 字形；mkv13 626/0 unresolved。
+  - host 回归：快照与 main 合并后均 22/22 PASS，two-run deterministic True。
+  - 数据包与 v4.91 相同：NOVAZH2 270,668 B bc7df836…；NOVALUTS 159,272 B e307c3d5…；
+    NOVALUTS.IDX 1,448 B e48a9b4b…。
+  - 胶囊复现/验证：work/v492-chip-test/both-long.png（v4.91 只 LUT）→ both-long-v492c.png
+    （v4.92 `Portrait 400… · LUT 电影`）；报告 v492-chip-text.md；截图在 预览/。
+  - 写卡：17:58 DD20-814C（写前 v4.91，根 23 / 非根 105，CFG 223911a7… 1880 B）→ v4.92；
+    只改 NOVA13 + 两清单，10/10；after.json verification_ok=true。
+  - 历史发布包 v4.73 报告在 研究报告/ 旧部分；本次报告见 v488-optimization.md、v488-review2.md、
+    v490-hud-note.md、v491-peek-warm.md、v492-chip-text.md、final-v490-review.md。
