@@ -31,14 +31,13 @@ try:
 except Exception:
     pass
 
-BASE = Path(__file__).resolve().parent           # 机身固件安装程序/
-REPO = BASE.parent                               # 仓库根
+BASE = Path(__file__).resolve().parent           # 一键安装/（自包含，不依赖其它目录）
 ZIP_FILE = BASE / "NOVA-Installer-1.1.1-windows-x64.zip"
 CARD_PKG = BASE / "NOVA-1.1.1.zip"
 SUMS_FILE = BASE / "SHA256SUMS-nova-zh-cn-1.1.1"
-# 仓库仅保留最新发布包
+# 卡内 21 个文件与校验清单都放在一键安装/ 内
 CARD_SOURCES = [
-    ("v5.02", REPO / "v5.02-发布包" / "卡内文件"),
+    ("v5.02", BASE / "卡内文件"),
 ]
 CARD_VERSION, CARD_SRC = next(
     ((v, p) for v, p in CARD_SOURCES if p.is_dir()), ("未找到", None)
@@ -364,7 +363,7 @@ def menu_write_card(auto: bool = False) -> None:
         print("  [X] 找不到任何发布包的卡内文件目录。")
         return
     # 优先用发布包自带的全量 SHA-256 清单，保证每个文件都对得上官方值
-    pkg_sums = parse_sha256sums(CARD_SRC.parent / "校验" / "发布包-SHA256.txt")
+    pkg_sums = parse_sha256sums(BASE / "校验" / "发布包-SHA256.txt")
     sums = {k[len("卡内文件/"):]: v for k, v in pkg_sums.items() if k.startswith("卡内文件/")}
     sums.update(parse_sha256sums(CARD_SRC / "SHA256SUMS.txt"))
     files = sorted(p for p in CARD_SRC.iterdir() if p.is_file() and p.name not in KEEP_FILES)

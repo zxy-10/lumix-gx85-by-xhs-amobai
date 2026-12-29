@@ -1,0 +1,40 @@
+﻿NOVA 新增 5 个 GX3 LUT（中文菜单名）
+====================================
+
+卡内文件 -> 中文界面显示名 -> 英文名 -> 原始 .cube 文件
+LUT07.GX3 -> 富士CC   -> FujiCC    -> 富士CC.cube
+LUT08.GX3 -> 富士NC   -> FujiNC    -> 富士NC.cube
+LUT09.GX3 -> 冷白皮   -> CoolWhite -> 冷白皮.cube
+LUT10.GX3 -> 理光负片 -> RicohNeg  -> 理光负片.cube
+LUT11.GX3 -> 理光正片 -> RicohPos  -> 理光正片.cube
+
+中文名实现：
+- GX3 头部的 name 字段只有 10 字节，保留 ASCII 名（FujiCC 等）；
+- NOVA 绘制 LUT 名时会经过 tr() 翻译，中文语言包中已加入这 5 条译文；
+- 中文界面显示中文名；英文相机界面显示英文名。其余语言已移除并统一显示中文；
+8974ab9cf9257ac50bf9a0c77233c5d764e0c5e2  NOVAZH.BIN  (721,442 B)
+  如果只拷 LUT、不更新语言包，则仍显示英文名。
+- 本轮仅翻译 Live LUT 列表里实际显示的条目（卡 LUT01..11、V-Log to 709、
+  2 个 V-Log LUT）；胶片架（Film）名称不翻译，保持英文。
+- 已从 Live LUT 列表移除 Fuji FP、Polaroid、X-T3 系列；完整对照见
+  LUT中文名-对照表.txt。
+
+转换与来源：
+- 转换工具：tools/cube2gx3.py --fit（9x9x9 硬件插值拟合，比点采样更接近原 cube）
+- 源文件：33x33x33 cube，完整解析
+- 每个 GX3 文件 2203 字节，格式 GX3L v1
+- 卡上原有 LUT01..LUT06 保留未动，新文件占用 LUT07..LUT11
+- 默认 Input base = Camera style（Rec.709）；如误切到 V-Log L 会明显发灰，请切回
+- 重新插卡或重启后，在 Live LUT 菜单的“On the card / 卡上”里可见
+- 相机菜单最多读取 LUT01..LUT16，目前共 11 个
+
+SHA1（GX3）：
+bb8dec0f780c48c59a9f999352d47100a32f14ce  LUT07.GX3
+39ffe025c28cf7f22ae759cafb9826457ecfd0f7  LUT08.GX3
+c9ee8fdfbba088887c8614a1041086063366f523  LUT09.GX3
+9c6006604fc544df8166073424d2e5d7fcf0fb5d  LUT10.GX3
+96cdc652d120ce8d39c0c7ad545c5865d64980ab  LUT11.GX3
+
+SHA1（更新后的中文语言包）：
+8974ab9cf9257ac50bf9a0c77233c5d764e0c5e2  NOVAZH.BIN  (721,442 B)
+8c80663db708b9501434f2a47db691358ebf7c77  NOVAZH2.BIN (259,242 B)

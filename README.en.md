@@ -1,6 +1,8 @@
 # NOVA b527 Chinese Custom Firmware · Panasonic Lumix GX85 / GX80
 
 > **✅ Confirmed working on a real camera**: v5.02 (2026-12-29) has been confirmed working on real GX85 / GX80 hardware. Supports **DMC-GX80 / GX85 / GX7 Mark II**, camera firmware **v1.3 only** (no v1.2, no `NOVA12.BIN`). SD-card payload only: remove the card to return to stock firmware; nothing inside the camera is modified.
+>
+> **🚀 Install only: open `一键安装/` and double-click `一键开始.bat`, then follow the Chinese prompts.** That folder is self-contained and fully offline — no extra downloads, no menu numbers. Reverse-engineering sources, research reports and extra tools live in `开发资料/`.
 
 This repository is a **Chinese custom and feature-extension branch** of the upstream English [NOVA](https://github.com/frxncyyy/nova) (**v1.0.0 / 2026-12-02**, referred to below as "upstream"). It is not a translation-only fork: on top of the shared loader API level 1 it rebuilds the Chinese UI and on-demand font pack, rewrites the grain/light-effect system, the high-bitrate video system, fine-tuning interaction and cache/prefetch pipeline, and fixes multiple stutters and state-machine edge cases present in rapid operation. **Current sole release: v5.02 (2026-12-29, 21 card-root files).**
 
@@ -98,7 +100,7 @@ Grouped by **Grain & light effects → Video & playback limits → Fine-tuning &
 
 ### F. Installation, verification & openness (51–54)
 
-51. **Unmodified upstream Chinese GUI installer + fully offline one-click flow**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled verbatim with full source, plus Zadig 2.9 and Panasonic's official v1.3 firmware. Double-click `机身固件安装程序/一键开始.bat`: it verifies SHA-256 hashes, stages the official firmware, opens local Zadig to guide WinUSB installation if needed, launches the Chinese GUI installer, and automatically writes + verifies all 21 v5.02 card files after **All done** — no internet, no menu numbers required.
+51. **Unmodified upstream Chinese GUI installer + fully offline one-click flow**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled verbatim (source in `开发资料/安装器源码/`), plus Zadig 2.9 and Panasonic's official v1.3 firmware. Double-click `一键安装/一键开始.bat`: it verifies SHA-256 hashes, stages the official firmware, opens local Zadig to guide WinUSB installation if needed, launches the Chinese GUI installer, and automatically writes + verifies all 21 v5.02 card files after **All done** — no internet, no menu numbers required.
 52. **Strict v1.3-only gates**: `verify_v13.py` rejects FW=12; v5.02 `_end 0x901a84`, free 36,220 B, gcap 9,728 B (floor 8,192), far_free 960; `mkv13` 626/0; host animation 15/15, regressions 22/22 ×2 deterministic.
 53. **Full byte-exact checksums**: 100 package SHA-256 entries, 10 card SHA-1 + 10 card SHA-256 entries, repository-wide `MANIFEST-GITHUB-SHA256.txt`.
 54. **Fully open source**: complete card source (`src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`), installer source, LUT tool, per-version reports and previews; `.gitattributes * -text` prevents line-ending corruption.
@@ -126,16 +128,21 @@ Support is **completely voluntary and changes no firmware behaviour**. A GitHub 
 
 ## 4. Repository Layout
 
+The repo is split in two: **`一键安装/` holds only what installation needs (35 self-contained files)**, while **`开发资料/` holds reverse-engineering sources, research reports and extra tools**. Installing never requires touching `开发资料/`.
+
 | Path | Purpose |
 |---|---|
-| `NOVA-b527-v5.02-发布包-20261229.zip` | Original full release archive (all 34 research reports and 39 previews) |
-| `v5.02-发布包/卡内文件/` | **21 files to copy to the SD card root** (alongside `DCIM`) |
-| `v5.02-发布包/校验/` | Full package SHA-256 + 10 card SHA-1 / SHA-256 checksum lists |
-| `v5.02-发布包/源码/NOVA-b527-v5.02-完整源码-20261229.zip` | Complete source (main `c4572e4`) |
-| `v5.02-发布包/README.txt`, `发布说明.txt`, `安装说明.txt` | Release notes, v4.74–v5.02 changelog, install & verification guide |
-| `机身固件安装程序/` | Unmodified upstream Chinese GUI installer + source, offline one-click helper & beginner guide; includes `Zadig/` (WinUSB tool + GPLv3 licences) and `松下官方固件/` (official v1.3 archive + checksums) |
-| `NOVA-LUT一键导入工具/` | Any common text LUT → standard `.CUB` with custom Chinese display name |
-| `WiFi传图APP-影渡GX85/` | GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
+| `一键安装/` | **Sole install entry, 35 self-contained files** |
+| `一键安装/一键开始.bat` | **Double-click for the full offline one-click flow**: stage → driver → upstream installer → write & verify v5.02 |
+| `一键安装/小白操作指南.md` | Beginner guide, four red lines, installer 5-stage walkthrough, troubleshooting |
+| `一键安装/NOVA-Installer-1.1.1-windows-x64.zip` | Unmodified upstream `EDTmagiclab/nova-zh-cn` v1.1.1 Chinese GUI installer (bundled Python 3.12 + libusb) |
+| `一键安装/Zadig/`, `一键安装/松下官方固件/` | Zadig 2.9 + GPLv3 licences; Panasonic official v1.3 archive + checksums |
+| `一键安装/卡内文件/`, `一键安装/校验/` | 21 v5.02 card-root files + package SHA-256 list (also used for manual card writes) |
+| `开发资料/NOVA-b527-v5.02-发布包-20261229.zip` | Original full release archive (34 research reports + 39 previews) |
+| `开发资料/v5.02-发布包/` | Extracted release mirror: full source zip (main `c4572e4`), changelogs, card & checksum lists |
+| `开发资料/安装器源码/` | Complete source of the upstream Chinese installer |
+| `开发资料/NOVA-LUT一键导入工具/` | Any common text LUT → standard `.CUB` with custom Chinese display name |
+| `开发资料/WiFi传图APP-影渡GX85/` | GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
 | `MANIFEST-GITHUB-SHA256.txt` | Byte-exact SHA-256 manifest of every file in this repo |
 
 ---
@@ -143,17 +150,17 @@ Support is **completely voluntary and changes no firmware behaviour**. A GitHub 
 ## 5. Install (SD-card payload, no flashing tool)
 
 1. Back up existing `NOVA13.BIN`, `NOVAZH2.BIN`, `SHA1SUMS.TXT`, `SHA256SUMS.txt` (full card backup including `LUTS/` recommended).
-2. Copy all **21 files** from `v5.02-发布包/卡内文件/` to the SD card root, overwriting same names.
+2. Copy all **21 files** from `一键安装/卡内文件/` to the SD card root, overwriting same names.
    - **From v5.01**: overwrite only `NOVA13.BIN`, `SHA1SUMS.TXT`, `SHA256SUMS.txt`; add `NOVAZH2.BIN` if missing.
    - **From v4.98 or earlier**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists; copy all 21 if the card is incomplete.
-3. Verify 10 card-root files against `v5.02-发布包/校验/SHA256SUMS.txt` (10/10).
+3. Verify 10 card-root files against `一键安装/卡内文件/SHA256SUMS.txt` (10/10).
 4. Safely eject the card, insert into the camera, power on.
 
 **Leave untouched**: `NOVA.CFG`, `NOVA.RUN`, `NOVA.NEW`, `LUTS/`, photos and videos. This package **does not include `NOVA12.BIN`**; move any leftover `NOVA12.BIN` off the card — it is for v1.2 only.
 
 ### First-time install from stock (requires a one-time loader write)
 
-**Easiest path: double-click `机身固件安装程序/一键开始.bat` and follow the Chinese prompts — fully offline.** Zadig 2.9 and Panasonic's official v1.3 firmware are bundled in `机身固件安装程序/`. The helper verifies SHA-256 hashes, stages the official firmware in Downloads, opens local Zadig to guide WinUSB installation if needed, launches the unmodified upstream 1.1.1 Chinese GUI installer, and after **All done** automatically writes + verifies all 21 v5.02 card files. That final card write **cannot be skipped** because the installer embeds upstream 1.1.1 card files. Full beginner guide: `机身固件安装程序/小白操作指南.md`. Card-write only: `一键开始.bat --card-only`; classic menu: `--menu`; logs: `--logs`.
+**Easiest path: open `一键安装/`, double-click `一键开始.bat` and follow the Chinese prompts — fully offline.** Zadig 2.9 and Panasonic's official v1.3 firmware are bundled in the same folder. The helper verifies SHA-256 hashes, stages the official firmware in Downloads, opens local Zadig to guide WinUSB installation if needed, launches the unmodified upstream 1.1.1 Chinese GUI installer, and after **All done** automatically writes + verifies all 21 v5.02 card files. That final card write **cannot be skipped** because the installer embeds upstream 1.1.1 card files. Full beginner guide: `一键安装/小白操作指南.md`. Card-write only: `一键开始.bat --card-only`; classic menu: `--menu`; logs: `--logs`.
 
 ---
 
@@ -190,4 +197,4 @@ sha1sum -c SHA1SUMS.TXT && sha256sum -c SHA256SUMS.txt   # card root or 卡内�
 
 This repository opens the complete payload source (main `c4572e4`), the Chinese installer source (integrated from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1), the one-click helper, the LUT tool, per-version research reports and checksum lists. Firmware inherits upstream [NOVA](https://github.com/frxncyyy/nova) **MIT + Commons Clause** (no sales); third-party fonts, film sources and LUTs retain their own licences.
 
-`WiFi传图APP-影渡GX85/` is a **third-party binary APK with no App source**; its embedded LumaLink Apache-2.0 licence and Panasonic / LUMIX trademark notice are in that folder's `第三方许可/`. `机身固件安装程序/Zadig/` redistributes the GPLv3 third-party tool verbatim (see `来源与许可.txt`); `机身固件安装程序/松下官方固件/` is Panasonic's unmodified official v1.3 upgrade archive, copyright Panasonic, included only to upgrade/restore stock firmware (see `来源与校验.txt`). Decrypted Panasonic firmware images and the 1080p USB Webcam app are not included. Community firmware — flashing and card writes are at your own risk, and are unrelated to Panasonic.
+`开发资料/WiFi传图APP-影渡GX85/` is a **third-party binary APK with no App source**; its embedded LumaLink Apache-2.0 licence and Panasonic / LUMIX trademark notice are in that folder's `第三方许可/`. `一键安装/Zadig/` redistributes the GPLv3 third-party tool verbatim (see `来源与许可.txt`); `一键安装/松下官方固件/` is Panasonic's unmodified official v1.3 upgrade archive, copyright Panasonic, included only to upgrade/restore stock firmware (see `来源与校验.txt`). Decrypted Panasonic firmware images and the 1080p USB Webcam app are not included. Community firmware — flashing and card writes are at your own risk, and are unrelated to Panasonic.
