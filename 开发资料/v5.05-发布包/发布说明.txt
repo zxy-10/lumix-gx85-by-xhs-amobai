@@ -1,9 +1,66 @@
-NOVA b527 v5.02 发布说明（2026-12-29）
+NOVA b527 v5.05 发布说明（2026-12-30）
 ========================================
 
-本包为 v5.02：菜单交互优化两轮——设置页高亮平滑滑动 + 快速左右键值切换卡顿修复；相对 v5.01 只改 src/menu.c，字库、LUT、trampoline 均未改。本包尚未真机确认；v5.01 保留作回退，v4.99/v5.00 已废弃。
+本包为 v5.05：在 v5.04（六部门全量文件审计修复）基础上，实现取景界面胶囊/临时 note 的渐显渐隐，并修复“clip marked playable”成功提示误用警告红色的问题。v5.05 相对 v5.04（main 5a67e6a）2 个提交 b4d20fa、4180c8f，仅改 src/feat.c、src/feat.h（净 +36/-16）；包含 v5.04 与 v5.03 的全部改动。编码器/码率表、Open Gate 参数、回放修复、LUT、菜单动效、中文语言包未改。
 
-【v5.02｜当前版本】菜单动效顺滑 + Fine-tune 快速左右键卡顿修复
+【v5.05｜当前版本】胶囊/note 渐显渐隐 + 可播放提示改用绿色成功色
+  - 范围：相对 v5.04（main 5a67e6a）2 个提交 b4d20fa、4180c8f（最终 main 4180c8f clean）；仅改 src/feat.c、src/feat.h（净 +36/-16）。
+  - 胶囊渐显/渐隐：
+      * 取景界面普通状态胶囊（LOOK/LUT/胶片、sscan 状态，304×24）出现时 32 步渐入、消失时 32 步渐出，约 220–230 ms；alpha 到 255 后不再因 alpha 变化重绘。
+      * 菜单关闭时的临时 note 横幅（640×48）同样渐入/渐出；note 淡出完成后普通胶囊才可淡入。
+      * 启动胶囊（NOVA ready）沿用原有 0.5 s 淡出；boot/progress 抢占时硬切；菜单/TV/系统 UI 隐藏保持硬切（ovl_tick 仅在取景时运行）。
+      * 复用已有 304×24 sprite（29,184 B BSS）、640×48 note band 缓冲与 chip_alpha()；不新增帧缓冲、sprite 或堆分配；新增约 92 B 静态状态（note_a、chip_hold[80]、chip_a）。
+  - 红色提示修复：“clip marked playable: <文件名>”原走 feat_note()，note 圆点固定 T.warn=RGB(255,122,69) 橙红；v5.05 成功路径改走 feat_note_ok()，圆点 T.ok=RGB(95,211,141) 绿色；失败“clip playback mark FAILED”仍用 T.warn。提示仍 4 秒并渐入/渐出。
+  - 实现细节（commit b4d20fa）：feat_chip_text 在 kind 高 8 位携带 chip alpha，feat_draw_chip 通用路径调用 chip_alpha；feat_draw_note 末尾 note_end() 按 note_a 缩放；feat_chip_text 负责 note/chip 的 32 步 fade；feat_note_ok 设置成功色；feat_tick 的 fx>0 成功路径使用 feat_note_ok。未改 ovl.c/menu.c（首版 ovl 方案因代码膨胀导致 gcap 7,616 < 8,192，已撤回）。
+  - 验证：clean main 4180c8f 构建通过；verify_v13.py RESULT: PASS；host 动效 15/15 PASS；22 例既有回归 ×2 PASS；mkv13 626/0；_end 0x901f04、free 35,068 B（≥30,000）、gcap 8,320 B（≥8,192，余量 128 B）、far_free 960；NOVAZH2 271,882 B（794 strings/607 chars/6 fonts，need 26,846 B，NZH2 3642 glyph 检查通过）。
+      * NOVA13 578,484 B，SHA1 9f1da39c9ce5248f3bd0d00c6636b66ecc84a588，SHA256 c4063a10cada7a7644b5e94db58ce7bdd169334649daef31a8886c48edad8296。
+      * NOVAZH2 271,882 B，SHA1 2938457033e8099ee0fac2c5efa573640722cb15，SHA256 e81fb3c6b7d9d590eee1dd5c94a2055cc53f34368d0dcb5fb32fd3c817ff937c（与 v5.04 相同）。
+  - 专门探针（临时 host 副本，不改仓库）：note 成功 alpha 0→32→…→255，到期后 223→…→31→0；成功圆点 RGB(95,211,141)，失败圆点 RGB(255,122,69)；普通胶囊 alpha 0→32→…→255 与 223→…→0。
+  - 评审：v505-reviewer 独立只读审查首轮 APPROVE；其 Medium（过期 note 在渐隐被暂停后会重播）与低优先项已在 4180c8f 修复（note 过期 >400 ms 直接清零、替换 note 重置 note_a、kind 掩码/注释），随后重建并重跑验证/回归；未做第二轮复审，详见 研究报告/v505-review.md。
+  - 真机：v5.05 已写入 G: 3F66CBCA（2026-12-30 01:39 左右；见 研究报告/v505-write-record.md），尚未真机验证。v5.04 未写卡；v5.03 已写卡 DD20-814C（00:37:44；见 研究报告/v503-write-record.md），用户随后确认新视频与当前使用正常。写前 3F66CBCA 为 v5.02，已完整备份 31 个根文件。
+  - 报告：v505-capsule-fade.md、v505-review.md、v505-write-record.md、v504-department-audit.md、v504-capsule-fade.md、v504-review.md、v503-video-open-gate.md、v503-video-bitrate-check.md、v503-write-record.md 等。
+
+【v5.04｜上一开发版（已生成发布包，未写卡）】六部门审计修复：录制窗口保护、拨盘滑行、配置双失败恢复、Open Gate 冲突提示、中文补全
+  - 范围：相对 v5.03（main f0df05f）两个提交 6f961d3、5a67e6a（最终 main 5a67e6a clean）；改 7 个文件 cn/lang/zh.txt、src/expo.c、src/feat.c、src/g9_camset.c、src/g9grain.c、src/menu.c、src/opengate.c。
+  - 修复：
+      * 录制窗口保护补全：p_recording_ext() 覆盖快门已按、录像尚未置位的窗口；菜单 item_blocked、Open gate / 4K 24p / delete file 等动作、Open Gate 校验、4K 24p/24fps 相机任务与配置相关慢循环都同时检查 p_recording()+p_recording_ext()；录制中显示 Not while recording，设置不变、不写卡。
+      * 卡片胶片快照删除 g9cs_delete 增加 rec_busy() 守卫（g9_camset.c）。
+      * 高亮滑行中拨盘 K_DIAL 不再绕过落位/局部取消；fold/组/内联选择器仍按导航处理；消除旧行残影。
+      * 配置回写双失败：NOVA.NEW 备份写失败时删除可能截断的 NEW 后立即返回，保留旧 NOVA.CFG；新 NOVA.CFG 写失败时保留已校验的 NOVA.NEW 供下次启动恢复；仅在新 CFG 验证成功后删除 NEW。
+      * Grain 尺寸处理：W 变化重置 W；H 仅小于需求或超上限时钳制（g9grain.c）。
+      * Open Gate 开启时选择 Hidden quality / 4K 24p：清理冲突选择时弹出 Open gate: Hidden quality / 4K 24p cleared（中文「片门全开：已清除隐藏画质 / 4K 24p」）。
+      * 中文语言包补 5 条：4K 30p 125M needs Rec Format = MP4、4K 30p 125M selected、4K 30p 125M: camera UI task not reachable、Camera quality restore: camera UI task not reachable、Open gate: Hidden quality / 4K 24p cleared。
+      * 审查补修（5a67e6a）：vq_trace_tick 的恢复/移除补丁守卫补 p_recording_ext()，防止快门窗口异步恢复隐藏画质；配置备份失败时删除截断的 NOVA.NEW，防止下次启动优先读取损坏副本。
+  - 审计结论（六部门：核心、胶片数据、界面文案、视频/Open Gate、QA 基线、中文语言包）：P0 0；v5.04 修复 2 项代码 P1（C-1 录制窗口保护、F-1 删除快照录制保护）与 5 项代码 P2（C-2 拨盘滑行、C-3 配置回写、F-2 Grain 尺寸、V-1 录制中视频菜单、V-2 Open Gate 静默清除），并补 5 条中文。未修：P1 U-1（toast 可见期间同页非值状态变化不重绘）、P2/Low（QBATCH 连击、清理竞态、emu 陈旧断言、en.txt 缺项、24 条长翻译、theme2 死路径等）与专用自动化测试缺口。详见 研究报告/v504-department-audit.md。
+  - 验证：clean main 5a67e6a 构建通过；verify_v13.py RESULT: PASS；host 动效 15/15 PASS；22 例既有回归 ×2 PASS；mkv13 626/0；_end 0x901e44、free 35,260 B（≥30,000）、gcap 8,512 B（≥8,192）、far_free 960；NOVAZH2 271,882 B（794 strings/607 chars/6 fonts，need 26,846 B，NZH2 3642 glyph 检查通过）。
+      * NOVA13 578,388 B，SHA1 b615fb9057b65cf7362da0390bef82f531a25538，SHA256 48f7f24174af96d60639b8be89497fc5c71971f8ce6ace56458125842ea85cf6。
+      * NOVAZH2 271,882 B，SHA1 2938457033e8099ee0fac2c5efa573640722cb15，SHA256 e81fb3c6b7d9d590eee1dd5c94a2055cc53f34368d0dcb5fb32fd3c817ff937c。
+  - 评审：v504-reviewer 首轮 Review changes required（2 项 High：配置备份失败遗留截断 NEW；vq_trace_tick 恢复路径未检查 p_recording_ext），其余 6 项/菜单拨盘/语言条目通过；5a67e6a 修复两 High 后重建并 verify/host 回归通过，定向复核结论 Approve。
+  - 真机：v5.04 尚未写卡、尚未真机验证；发布包不写卡。v5.03 已写卡 DD20-814C（00:37:44；见 研究报告/v503-write-record.md），用户随后确认改版后使用与新视频正常。升级 v5.04 前请备份并建议按 安装说明.txt 逐项验证。
+  - 胶囊渐显/渐隐：可以做；复用现有 304×24 sprite（29,184 B BSS）与 chip_alpha()，新增静态状态约 8–32 B，不需要新帧缓冲/堆；启动胶囊已有淡出，普通 LOOK/LUT 与临时 note 未做渐变；v5.04 未实现。详见 研究报告/v504-capsule-fade.md。
+  - 写卡：本发布包生成不写卡；v5.04 尚未写入卡。当前卡版本以卡根 NOVA13.BIN 与 研究报告/v503-write-record.md 为准。
+  - 报告：v504-department-audit.md、v504-capsule-fade.md、v503-video-open-gate.md、v503-video-bitrate-check.md、v503-write-record.md 及历史报告。
+
+【v5.03｜上一开发版（已写卡，未生成发布包）】Open Gate / 隐藏画质 / 4K 24p 冲突修复 + 新视频码率审计
+  - 范围：相对 v5.02（main c4572e4）只改 `src/feat.c` 与 `cn/lang/zh.txt`；3 个提交 1e85597、b6ed52b、f0df05f；最终 main f0df05f clean。编码器/码率表、Open Gate 参数、回放修复、LUT、菜单动效未改。
+  - 修复（详见 研究报告/v503-video-open-gate.md）：
+      * Open Gate 已开启/等待恢复时，再选 Hidden quality 或 4K 24p：清 RAM 冲突选择并弹提示「隐藏画质：请先关闭片门全开」/「4K 24p：请先关闭片门全开」；重复相同选择仍强制再次弹提示。
+      * 录制中打开 Open Gate：Hidden/4K24 暂保持；停录后慢循环统一清理并自动进入 Open Gate；停录前关 Open Gate 则保留选择。
+      * 先 Hidden/4K24 后开 Open Gate：等 gate 生效/重试后再清冲突；永久条件失败则保留设置；pending 提示不被恢复状态覆盖。
+      * 录制中 Hidden 未改变不再重复排队/改写 Open Gate 状态；关 Open Gate 不再误报 forcing；恢复成功提示在 Open Gate 时抑制。
+      * 新增 4 条中文提示；NOVAZH2 更新为 271,242 B / 0d4c1af5…（v5.04 又补 5 条至 271,882 B）。
+  - 新视频码率审计（mp4_inspect + ffmpeg + 逐帧 QP）：
+      * P1000258.MP4 4K30 125M：3840×2160 29.97p、330 帧 11.011 s、视频 116.96 Mbps、QP 均值 14.77（最低 10）、AAC；与历史 125M 参照 SPS/PANA 一致，接近目标 120M，正常。
+      * P1000259.MP4 FHD 60p 200M：1920×1080 59.94p、630 帧 10.5105 s、视频 155.42 Mbps、QP 20 占 609/630（均值 20.11），PCM/H/M60/0x72；与 154–175 Mbps 历史 200M 参照同为 QP 下限 20，正常 VBR。
+      * P1000260.MP4 FHD 30p 200M：1920×1080 29.97p、315 帧 10.5105 s、视频 83.71 Mbps、High@L4.1 长 GOP（21 I、B 帧）、QP 20 占 314/315（均值 20.03）；帧数/帧大小均支持 30p 200M 正常（约 60p 一半），不是 50M。
+      * 早期 P1000257 低细节键盘场景 66.27 Mbps 亦为 628/630 QP20 正常；结论：码率随场景与帧率变化，并非固件码率表 bug；同场景 200M vs 100M 对照才可判断档位。
+      * P1000260 最初为未修复 pro 混合文件（H、40 B 偏移、moov 未修正）；相机开机 sweep 自动修复后 SHA256 9eafb62f… 与电脑修复版一致；拍完请等几秒再关机。
+      * 之后 P1000261/P1000262 也纳入检查：P1000261 为 4K 125M，P1000262 为 FHD 50M；P1000262 的相机 B00 记录不完整（NOVA 不写相机 DB）。详见 研究报告/v503-video-bitrate-check.md。
+  - 验证（f0df05f）：verify_v13.py PASS；host 动效 15/15 + 22 例回归 ×2 PASS；NOVA13 578,044 B / SHA1 bc6ac587…；NOVAZH2 271,242 B / SHA1 0d4c1af5…；_end 0x901cc4、free 35,644 B、gcap 9,152 B。
+  - 记录：v5.03 已写入卡 DD20-814C（2026-12-30 00:37:44；报告 研究报告/v503-write-record.md 的日期文字为 00:47 左右，实际写卡 mtime 为 00:37:44）；用户随后确认当前使用/新视频正常。v5.03 的 Open Gate 交互真机情况见写卡记录，本包不再将其表述为 v5.04 的验证结果。
+  - 报告：v503-video-open-gate.md、v503-video-bitrate-check.md、v503-write-record.md；v5.03 全量部门审计并入 v504-department-audit.md（v503-department-audit.md 未单独生成）。
+
+【v5.02｜上一发布包】菜单动效顺滑 + Fine-tune 快速左右键卡顿修复
   - 范围：相对 v5.01（main d85e385）只改 `src/menu.c`（+153/−27，8 个提交；最终 main c4572e4，由 feat/smooth-animation fast-forward 合入）。
   - 第一轮（菜单动效）：
       * 设置页（SC_PAGE）上下移动光标时高亮用 700/105 弹簧平滑滑动；首帧立即更新计数/选中/预览/帮助，后续只重画高亮旧/新位置的带（约 2–3 条），不再整屏尾帧。
