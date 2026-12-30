@@ -1,0 +1,64 @@
+NOVA b527 v5.13 安装与使用说明（2026-12-30）
+===============================================
+适用：LUMIX GX80 / GX85 / GX7 Mark II，相机固件 **v1.3**（只支持 v1.3）。
+本包为 v5.13（固件代码基线为 v5.05 + v5.10 首页提示 + v5.11 波轮修复 + v5.12 开机强制 MP4 + v5.13 guard/隐藏画质持久化）；上一版发布包 v5.12（已写入 G: DD20-814C，尚未真机；v5.11/v5.10/v5.09/v5.08/v5.07 已写卡；v5.06、v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 保留，v4.99/v5.00 已废弃）。v5.13 相对 v5.12（main f326a59）1 个提交 6d227f8（最终 main 6d227f8 clean），只改 src/feat.c、src/feat.h（+103/−57）。
+说明：**v5.13 已写入当前 G: 58C1-0C1D（2026-12-30 17:16:25–17:16:26，见 研究报告/v513-write-record.md），尚未真机验证**。写前卡上为 v5.12，NOVA.CFG 的 vq=0（隐藏画质已丢失）；写前根 23 文件完整备份在 `work/v513-card-write-G-58C10C1D/backup-before/`；写入 NOVA13.BIN + 两份清单，NOVAZH2 未写（与包一致）；写后根 23 文件、20 个非目标根文件逐字节未变、清单 10/10、无临时文件。升级后请重新选择一次隐藏画质。上一版 v5.12 已写入 G: DD20-814C（2026-12-30 13:49–13:50，见 研究报告/v512-write-record.md；写前根 25 文件完整备份在 `work/v512-card-write-G-DD20814C/backup-before/`）；v5.11 已写入 G: 3F66-CBCA。本包不包含 NOVA.CFG。
+
+一、安装（无需刷机工具）
+  1. 把 SD 卡插入电脑（卡根目录，与 DCIM 同级）。
+  2. 先备份卡根原有 NOVA13.BIN、NOVAZH2.BIN、SHA1SUMS.TXT、SHA256SUMS.txt。
+  3. 把本包「卡内文件」目录里的 21 个文件复制到卡根，覆盖同名：
+       GX80LDR.BIN  NOVA13.BIN  NOVAZH2.BIN
+       NOVALUTS.BIN  NOVALUTS.IDX
+       LUT01.GX3 ~ LUT11.GX3  LUT07-11-说明.txt  LUT中文名-对照表.txt
+       SHUTTER.WAV  SHA1SUMS.TXT  SHA256SUMS.txt
+     - **不含 NOVA12.BIN**；**不含 NOVA.CFG / NOVA.RUN / NOVA.NEW**。
+     - 从 v5.12 升级：覆盖 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 未变；LUT/NOVALUTS 不变）。
+     - 从 v5.11 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 需要 v5.12 字库；v5.10 及更早还由 NOVA13 带来 v5.11 波轮修复与 v5.12/v5.13 开机 MP4 逻辑）；卡内文件不全时把 21 个文件全部覆盖。
+  4. 校验：按「校验/SHA1SUMS.TXT」或「校验/SHA256SUMS.txt」核对卡根 10 个文件（10/10）。
+  5. 安全弹出 SD 卡，装回相机开机；等 NOVA 启动完成。
+
+二、v5.13 改了什么（开机强制 MP4 与隐藏画质持久化）
+  - 修复 1：启动强制 MP4 不再只看启动早期的一次格式读取；只要 Video 页末尾“开机强制 MP4”（NOVA.CFG 的 mp4boot）为 On 且不在录制，每次开机都会武装 guard。等拍摄界面就绪（0x01d6dbd4=1）、NOVA 菜单关闭、非录制后，先等 1 秒；仍在 AVCHD 时每 1.5 秒调用一次相机自己的画质设置器（0x36c134；v1.3 重写 0x36c214），窗口约 12 秒。成功变成 MP4 后观察 4 秒；若相机又回到 AVCHD，会重新强制。只处理 Rec Format=AVCHD；已是 MP4 或其他模式不改。
+  - 修复 2：强制失败不再调用旧回落去清隐藏画质。窗口到期仍没到 MP4 时，保留 cfg.vq / Open Gate / 4K 24p 的意图；等相机以后到 MP4（包括用户手动切）再恢复。v5.12 在格式仍为 AVCHD 时调用 feat_apply_video，会把隐藏画质清成 Camera menu，这是“每次开机回默认”的直接原因。
+  - 修复 3：隐藏画质更快保存。选完隐藏画质后，菜单打开时约 250 ms 就尝试写 NOVA.NEW（其它设置仍 2.5 s）；关闭菜单会立即尝试完整保存。若选完 250 ms 内硬断电，最后一次变化仍可能丢失。
+  - 行为变化：开关 On 时，开机后 guard 窗口（约 12 秒）内手动切回 AVCHD 会被再次强制成 MP4；窗口结束后手动切 AVCHD 保持到下次开机。想长期保持 AVCHD，把开关设为 Off。
+  - 开关位置/默认不变：Video 页末尾 Force MP4 at boot / 开机强制 MP4，默认 On；NOVA.CFG 键 mp4boot（0/1）。
+  - 继承 v5.12：Video 页该开关与 mp4boot 键、v5.11 波轮双向切换、v5.10 首页提示与字库；固件仍以 v5.05 为代码基线。不改编码器/码率表、LUT/胶片算法，不新增字符串/汉字。
+  - 内存账：NOVA13 579,916 → 579,940 B（+24）；_end 0x901dc4；free 35,388 B；gcap 8,512 B（≥8,192，余量 320 B）；far_free 960 B；CN_POOLB 14,528 B；NOVAZH2 272,386 B 未变。
+  - 验证：clean main 6d227f8 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 17/17（work/v513-anim-test；含 late_avchd、revert、fail_keeps_vq、quick_save）；host 回归 22/22 ×2（work/v513-host-regression/REPORT.md）；未真机。
+  - 升级必须写 NOVA13.BIN + 两份清单（从 v5.12 起）；从 v5.11 或更早还需写 NOVAZH2.BIN（v5.12 字库）。
+
+三、验证方法（建议做一次）
+  1. v5.13 隐藏画质持久化：先确认 Video > Hidden quality 选的是你实际使用的隐藏画质（例如 4K 30p 125M 或 FHD 隐藏档），等至少 1 秒，关闭菜单，再关机。重启后检查该项是否保留、相机 Rec Quality 是否为该档；重复 2–3 次。若当前卡的 NOVA.CFG 已经是 vq=0，升级后要先重新选择一次。
+  2. v5.13 开机强制 MP4：保持开关 On（默认），把 Rec Format 设为 AVCHD 后关机重启。NOVA 就绪并进入拍摄界面后，通常 1–2 秒内、最迟 12 秒内应回到 MP4；重复 2–3 次。开关 Off 时应保持 AVCHD。若同时设置了隐藏画质，强制到 MP4 后应继续恢复隐藏画质（可能晚约 1 秒）。
+  3. v5.13 行为变化：开关 On 时，开机后 12 秒内手动切回 AVCHD 会被再次强制成 MP4；窗口结束后手动切 AVCHD 应保持到下次开机。要长期保留 AVCHD，请把开关设为 Off。录制中或 NOVA 菜单打开时不应看到强制操作。
+  4. v5.11/v5.12 波轮回归：分别进入胶片架和 Live LUT 实时预览，波轮向上/向下都应逐项切换，不再进入微调；物理方向键含义保持不变；回到普通设置页确认波轮仍改值。从完整 LUT 页/胶片架按 DISP 或 Try live 进入实时预览，**立即**快速连续单击方向键（以及长按连续切换），确认名称/光标逐步跟手、画面不再偶尔停顿，也不出现按了几次后一次跳多步；胶片与 LUT 都试。普通菜单页也快速连点，确认一次只走一步。
+  5. 红线回归：在实时 LUT/胶片预览界面用左右键快速切换胶片/LUT（多次单击与长按都要试），确认预览画面/菜单不卡顿；在菜单普通页/选择器连续快速切换选项（多次单击与长按），确认高亮、数值、预览响应顺畅；与 v5.05 对比手感应一致，不应再出现卡顿/按了几次后一次跳多步。
+  6. v5.05 回归：切换胶片/LUT 后退出菜单看胶囊渐入渐出；录高码率视频回到拍摄界面，“clip marked playable: 文件名”圆点应为绿色并渐入渐出；失败提示仍为橙红色。菜单打开/进回放/系统界面仍硬切属正常。
+  7. v5.04 回归：录制中（含按下快门瞬间）进入 Video 页选 Hidden quality / Open gate / 4K 24p 应提示 Not while recording；录制中删除卡片胶片快照应被拒绝；高亮滑动中转拨盘应落位无残影；Open Gate 开启时选 Hidden/4K24 应弹清除提示；Grain 切换无异常尺寸。
+  8. v5.03 回归：Open Gate/隐藏画质/4K 24p 的延迟清理、保留设置、重复提示按 v5.03 安装说明步骤回归。
+  9. 码率对比：同场景分别录 FHD 60p 200M 与 FHD 60p 100M 几秒比较实际码率；200M 属 VBR，低细节或 QP 20 下限时达不到标称属正常。
+  10. 回放/媒体：卡上已有媒体不受本版固件影响；不要使用 4K150/200 或 4K24 125M。
+
+四、回退
+  - 回到 v5.12（上一版）：用 v5.12 候选/备份的 NOVA13.BIN（579,916 B / SHA1 0afd44c04bf20d0c70543c31df5d5a31ddfc4033 / SHA256 6fb791573acf4521095573602b0f7b69aa806813e6cc7b4e2d0cdc816748813e）+ NOVAZH2.BIN（272,386 B / SHA1 b4b8bb7aacc1759c608e2901b219d6241ff1cc45 / SHA256 9968af0cdebf2fd29dcc5e32b0e3070f8d88aded69665f4c834dfbfcbf566078）及对应清单覆盖；NOVALUTS/LUT 不变。或直接用写前备份。
+  - 回到 v5.11（更早版本）：用 v5.11 候选/备份的 NOVA13.BIN（578,708 B / SHA1 de9d4db42a2109c10171ee80ea3aab12dd0fb0b4 / SHA256 a27da4683f3fca22d517e0d79f536f01360874a2b02c04873af6f420f082e80a）+ NOVAZH2.BIN（272,364 B / SHA1 20dc6173c8273c4ae00034b9520527bdecaeb883 / SHA256 f0085ee41685a94e69e2b6988410455d8d5ea5fd2f1c866a3d6b683afa97d5f3）及对应清单覆盖；NOVALUTS/LUT 不变。
+  - 回到 v5.10：用 v5.10 候选/备份的 NOVA13.BIN（578,644 B / SHA1 b9a74a738e40eebbad36ac97d22040d7e93fc783）+ NOVAZH2.BIN（272,364 B / SHA1 20dc6173c8273c4ae00034b9520527bdecaeb883）及对应清单覆盖；NOVALUTS/LUT 不变。
+  - 回到 v5.09：用 v5.09 候选/备份的 NOVA13.BIN（578,932 B / SHA1 ead7618f…）+ NOVAZH2.BIN（271,882 B / SHA1 29384570…）及对应清单覆盖；NOVALUTS/LUT 不变。
+  - 回到 v5.08（写前卡上版本）：用 v5.08 候选/备份的 NOVA13.BIN（572,596 B / SHA1 b13ee9f6f6e2c6c1d50dc809c1f6b05fc977da3c / SHA256 b4363604d62bd7ec3f28ac21bbd26d51c8e2d89e793dd7b877e868dc71b44d43）与写前备份 `work/v509-card-write-G-3F66CBCA/backup-before/` 或 v5.08 包；NOVAZH2/LUT/NOVALUTS 未变，实际只需回退 NOVA13 + 清单。
+  - 回到 v5.07：用 v5.07 候选/备份的 NOVA13.BIN（572,148 B / SHA1 8d68179141ff2e24375e74ee30cff0e4cc44242a / SHA256 51c90bebd7c2b82e00446487ade135bff2c703e4172ebd40df547c4a59af6efa）与当前 NOVAZH2.BIN（271,882 B / SHA1 2938457033e8099ee0fac2c5efa573640722cb15）及对应清单覆盖；NOVAZH2/LUT 未变，实际只需回退 NOVA13.BIN。
+  - 回到 v5.05：用 v5.05 候选/备份的 NOVA13.BIN（578,484 B / SHA1 9f1da39c9ce5248f3bd0d00c6636b66ecc84a588）与 NOVAZH2.BIN（271,882 B / SHA1 2938457033e8099ee0fac2c5efa573640722cb15）及对应清单覆盖；v5.10 的 NOVAZH2 已因提示字库改变，回退 v5.05 时需同时写 NOVAZH2.BIN。
+  - 回到 v5.06：不推荐（v5.06 未写卡、红线下 13 模块 -Os，已由 v5.07 取代）。
+  - 回到 v5.04：用 v5.04 候选 NOVA13.BIN（578,388 B / SHA1 b615fb9057b65cf7362da0390bef82f531a25538）与 NOVAZH2.BIN（271,882 B / SHA1 2938457033e8099ee0fac2c5efa573640722cb15）及对应清单覆盖。
+  - 回到 v5.03：用 v5.03 候选 NOVA13.BIN（578,044 B / SHA1 bc6ac5878dfb4a8c89a831460989f067bbd65f31）与 NOVAZH2.BIN（271,242 B / SHA1 0d4c1af57ba5ab93da6a7fec373e54ae4e94fd87）及对应清单覆盖。
+  - 回到 v5.02：用 v5.02 发布包中的 NOVA13.BIN（577,420 B / SHA1 67665af1…）、NOVAZH2.BIN（271,196 B / SHA1 3828063d…）及对应清单覆盖。
+  - 回退时保留自己的 NOVA.CFG、LUT、LUTS/NAMES 与媒体；不要使用已废弃的 v4.99 / v5.00。
+
+五、已知限制
+  - 仅支持 v1.3；禁止 4K150/200；没有 4K24 125M；4K30 125M 机身回放仍未获最终确认（本轮未改回放逻辑）。
+  - 码率是 VBR 峰值/目标上限，不是固定值；FHD 200M 在低细节场景受 QP 20 限制可明显低于标称，30p 与 60p 的帧数差也会使实际码率约减半。
+  - v5.13 已写卡、尚未真机验证；gcap 余量 320 B；中文预取池 14,528 B（比 v5.10 少 1,344 B）。后续若再加功能/文案，需要先进一步压缩代码或缩小中文预取池。
+  - 开机强制 MP4 只在开关 On 时工作，只针对 Rec Format=AVCHD；开机后 guard 窗口约 12 秒（成功后观察 4 秒），窗口内手动切 AVCHD 会被改回。窗口结束后不会在同一次开机内再强制；想长期保持 AVCHD 就把开关设为 Off。强制与切换画质会改变相机 Rec Format/Rec Quality，可能无法保留 AVCHD 画质。
+  - 隐藏画质要求在菜单关闭后约 250 ms 内没有硬断电；如果选完马上拔电池/关机，最后一次设置仍可能丢失。
+  - 进入实时预览时首次预热会同步读表，可能有一次性停顿；切换过程不读卡。若进入停顿明显，可后续考虑批量预读或缩小预热窗口。

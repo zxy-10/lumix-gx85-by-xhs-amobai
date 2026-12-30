@@ -1,9 +1,24 @@
-NOVA b527 v5.12 发布说明（2026-12-30）
+NOVA b527 v5.13 发布说明（2026-12-30）
 ========================================
 
-本包为 v5.12（开机强制 MP4 版）：启动后在拍摄界面就绪约 1 秒检查一次；若相机 Rec Format 为 AVCHD（S+0x15c=0），就通过相机自己的画质设置器 0x36c134（v1.3 重写为 0x36c214）切回 MP4，并优先沿用相机记住的 MP4 画质（S+0x1db；否则 0x25 = 4K 30p）。只处理 AVCHD，不碰已是 MP4 或其他相机模式的状态。Video 页末尾新增 Force MP4 at boot（中文“开机强制 MP4”，默认 On，NOVA.CFG 新键 mp4boot）。固件继承 v5.11 波轮修复与 v5.10 首页提示；相对 v5.11（main 091ec97）1 个提交 f326a59，改 src/feat.c、src/feat.h、src/pages.c、cn/lang/zh.txt、cn/src/cn.c（+99/−4）。v5.12 已写入 G: DD20-814C（13:49–13:50），尚未真机验证。
+本包为 v5.13（开机强制 MP4 与隐藏画质持久化修复版）：继承 v5.12 的 Video 页 Force MP4 at boot 开关（默认 On），但启动检查改为持续 guard：每次开机都武装，等拍摄界面就绪约 1 秒后开始，在 12 秒窗口内每 1.5 秒通过相机画质设置器重试 AVCHD→MP4，成功后观察 4 秒并在回退时再强制；不再直接写 S+0x15c。强制失败时保留 cfg.vq / Open Gate / 4K 24p 的意图，不再走 v5.12 的失效回落。隐藏画质变化时，菜单内约 250 ms 写 NOVA.NEW，菜单关闭立即尝试完整保存，避免选完马上关机丢设置。UI 不变，无新字符串/汉字，NOVAZH2 不变；相对 v5.12（main f326a59）1 个提交 6d227f8，只改 src/feat.c、src/feat.h（+103/−57）。v5.13 已写入 G: 58C1-0C1D（2026-12-30 17:16:25–17:16:26），尚未真机验证。
 
-【v5.12｜当前版本（已写卡 G: DD20-814C；尚未真机验证）】开机强制 Rec Format=MP4；Video 页新开关，默认 On
+【v5.13｜当前版本（已写卡 G: 58C1-0C1D；尚未真机验证）】修正开机强制 MP4 的时机/重试/失败回落；隐藏画质不再被清、配置更快保存
+  - 用户报告：“开机强制mp4有时候不生效，而且每次开机隐藏画质都会变成默认，不会保留关机前的设置”。
+  - 写前现场（2026-12-30 16:56–17:07 只读）：当时 G: 58C1-0C1D 仍为 v5.12；NOVA.CFG 1,712 B、vq=0，无 NOVA.NEW；无 NOVACS01.BIN；卡根 23 文件。说明当前卡隐藏画质已经丢失，v5.13 升级后需重新选择一次。NOVACS01 不存在，相机设置快照自动恢复不是原因。
+  - 根因：v5.12 只在 feat_boot_apply 的早期时刻读一次 S+0x15c，相机稍后才加载成 AVCHD 时会错过强制；成功后不再复核；强制失败时调用 feat_apply_video 而格式仍是 AVCHD，该函数会把 cfg.vq 清掉，之后自动保存 vq=0，导致每次开机隐藏画质回默认。另有 2.5 s 保存窗口，快关机可能丢设置。
+  - 范围：相对 v5.12（main f326a59）1 个提交 6d227f8（最终 main 6d227f8 clean）；只改 src/feat.c、src/feat.h（+103/−57）。
+  - 行为：只要 mp4boot 为 On 且非录制，每次开机都武装 guard；等拍摄界面 0x01d6dbd4=1、菜单关闭、非录制后先等 1 秒；12 秒窗口内每 1.5 秒用相机画质设置器重试 AVCHD→MP4。qid 首选 S+0x1db（需在原厂 MP4 列表），否则 0x25 / 列表首项；后续按 fallback、列表首项、列表末项重试。成功后观察 4 秒；格式回到 0 会重新强制。只处理格式 0；格式 1/6/7 等不改。
+  - 失败保留：窗口到期仍未到 MP4 时，不调用 feat_apply_video 清设置；保留 cfg.vq / Open Gate / 4K 24p 意图，等相机以后到 MP4（包括用户手动切）再执行一次视频恢复。设置器执行前仍检查开关、非录制、格式 0、qid 在列表、入口字节；菜单打开或录制中不调用。
+  - 保存：cfg.vq 变化绕过 250/500 ms 序列化节流；菜单打开时 NOVA.NEW 静止窗口由 2.5 s 缩短为 250 ms，菜单关闭把检查计时清零以立即尝试完整保存。其它设置仍为 2.5 s；250 ms 内硬断电仍可能丢最后一次变化。
+  - 行为变化：开关 On 时，开机后 12 秒内手动切 AVCHD 会被改回 MP4；窗口结束后手动切 AVCHD 保持到下次开机。想长期保留 AVCHD 请把开关设为 Off；Off 且相机为 AVCHD 时隐藏画质无法应用。
+  - 验证：clean main 6d227f8 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 17/17 PASS（work/v513-anim-test；test_boot_forces_mp4 扩展 late_avchd、revert、fail_keeps_vq、quick_save）；host 回归 22/22 ×2 PASS（work/v513-host-regression/REPORT.md，clean 6d227f8，two-run deterministic）；host 不能执行 ARM 画质设置器，未真机。
+  - 内存账：NOVA13 579,916 → 579,940 B（+24）；_end 0x901dc4；free 35,388 B；gcap 8,512 B（≥8,192，余量 320 B）；far_free 960 B；CN_POOLB 14,528 B；NOVAZH2 272,386 B 未变（797 strings / 608 chars / 6 fonts）。
+  - 卡：**v5.13 已写入当前 G: 58C1-0C1D（2026-12-30 17:16:25–17:16:26）**。写前为 v5.12、NOVA.CFG 的 vq=0；写前卡根 23 文件完整备份到 `work/v513-card-write-G-58C10C1D/backup-before/`；仅写 NOVA13.BIN + 两份清单，NOVAZH2 未写；写后卡根 23 文件、20 个非目标根文件逐字节未变、清单 10/10、无临时文件；见 研究报告/v513-write-record.md。升级后需重新选择隐藏画质。上一版 v5.12 已写入 G: DD20-814C（见 研究报告/v512-write-record.md）。升级只需写 NOVA13.BIN + 两份清单；从 v5.11 或更早还需 NOVAZH2.BIN。
+  - 回退 v5.12：NOVA13 579,916 B / 0afd44c0… + NOVAZH2 272,386 B / b4b8bb7a… 及对应清单。
+  - 报告：v513-boot-mp4-persistence.md、v513-write-record.md；v512-boot-mp4.md、v512-write-record.md；v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md 等。
+
+【v5.12｜上一版（已写卡 G: DD20-814C；尚未真机验证；启动逻辑和隐藏画质保留问题已在 v5.13 修正）】开机强制 Rec Format=MP4；Video 页新开关，默认 On
   - 用户请求：“开机能不能强制把视频格式改成mp4，我的相机老是默认avchd”。
   - 范围：相对 v5.11（main 091ec97）1 个提交 f326a59（最终 main f326a59 clean）；改 src/feat.c、src/feat.h、src/pages.c、cn/lang/zh.txt、cn/src/cn.c（+99/−4）。
   - 调查：Rec Format 在 S+0x15c（0=AVCHD，5=MP4）；现有代码只读不写。画质设置器 0x36c134（v1.3=0x36c214）用 qid 推导 Rec Format，并执行相机自己的应用链；不直接改 S+0x15c，避免只改副本/UI 不同步。原厂 MP4 值列表在 0x1d2100c；MP4 的当前 qid 槽位是 S+0x1db。相机 Snapshot 自动恢复已自 v4.42 禁用，不是本问题根因。
@@ -18,7 +33,7 @@ NOVA b527 v5.12 发布说明（2026-12-30）
   - 报告：v512-boot-mp4.md、v512-write-record.md；v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md 等。
 
 
-【v5.11｜上一版本（已写卡）】波轮在胶片/LUT 实时预览中双向切换，不再误入微调
+【v5.11｜更早版本（已写卡）】波轮在胶片/LUT 实时预览中双向切换，不再误入微调
   - 范围：相对 v5.10（main 69753da）1 个提交 091ec97（最终 main 091ec97 clean）；仅改 src/fw.c、src/menu.c、src/menu.h（+15/−4）。
   - 根因：fw.c key_after() 原先把所有紧凑预览的波轮映射成 K_RIGHT/K_LEFT；胶片架/Live LUT 的 key_peek() 里 K_RIGHT 是微调（且退出 compact），所以向下拨轮进入微调，只有向上（K_LEFT）选上一项。
   - 修复：新增 menu_compact_list()（紧凑胶片架或 Live LUT 时为真）与 menu_dial_key(d)：这两个列表 d>0→K_DOWN（下一项）、d<0→K_UP（上一项）；其它紧凑设置页仍 K_RIGHT/K_LEFT（波轮改值）；非紧凑页面不变。fw.c 改为调用 menu_dial_key(d)；物理方向键含义不变（右仍微调）。

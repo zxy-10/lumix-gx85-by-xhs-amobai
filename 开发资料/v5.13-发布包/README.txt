@@ -1,27 +1,45 @@
-NOVA b527 v5.12 发布包（2026-12-30）
+NOVA b527 v5.13 发布包（2026-12-30）
 =====================================
-当前版本：v5.12（GX80 / GX85 / GX7 Mark II；v1.3 only）
-上一版发布包：v5.11（已写入 G: 3F66-CBCA，尚未真机验证；**v5.12 已写入 G: DD20-814C（2026-12-30 13:49–13:50，见 研究报告/v512-write-record.md），尚未真机验证**。v5.10/v5.09/v5.08/v5.07 已写卡；v5.06、v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 也保留作回退）。
-一句话：v5.12 增补 v5.11 的波轮双向切换与 v5.10 首页提示，并新增“开机强制 MP4”：启动后在拍摄界面就绪约 1 秒检查一次，若相机 Rec Format=AVCHD 就用相机自己的画质设置器切回 MP4，同时优先沿用相机记住的 MP4 画质；Video 页末尾新增开关 Force MP4 at boot（默认 On）。不改编码器/码率表、LUT/胶片算法。
+当前版本：v5.13（GX80 / GX85 / GX7 Mark II；v1.3 only）
+上一版发布包：v5.12（已写入 G: DD20-814C，尚未真机验证；**v5.13 已写入当前 G: 58C1-0C1D（2026-12-30 17:16:25–17:16:26，见 研究报告/v513-write-record.md），尚未真机验证**。v5.11/v5.10/v5.09/v5.08/v5.07 已写卡；v5.06、v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 也保留作回退）。
+一句话：v5.13 修正开机强制 MP4 的启动时机、重试与失败回落，并修复隐藏画质在开机时被清回默认及保存过慢的问题；Video 页末尾“开机强制 MP4”开关与界面不变，不改编码器/码率表、LUT/胶片算法，不新增字符串/汉字。
 
 目录：
   卡内文件/      21 个要复制到 SD 卡根目录的文件（与 DCIM 同级；不含 NOVA.CFG、NOVA.RUN、NOVA.NEW、NOVA12.BIN）
   校验/          SHA1SUMS.TXT、SHA256SUMS.txt（卡内清单副本）+ 发布包-SHA256.txt
-  源码/          NOVA-b527-v5.12-完整源码-20261230.zip（main f326a59 clean）
-  研究报告/      v5.12 开机强制 MP4 报告、写卡记录；v5.11 波轮双向切换修复报告、写卡记录；v5.10 回退 v5.05 + 首页两行提示报告、写卡记录；v5.09 构建策略回归报告、写卡记录（历史，v5.10 已回退）；v5.08 预览卡顿/按键堆积根因与修复报告、写卡记录（真机仍卡顿，被 v5.09 取代）；v5.07 红线修正报告、写卡记录；v5.06 内存换性能报告（未写卡、已被取代）；v5.05 胶囊渐显/渐隐与红色提示修复报告、独立审查报告、写卡记录；v5.04 六部门审计与修复报告、胶囊评估；v5.03 Open Gate/隐藏画质/码率/写卡报告，以及 v5.02 及历史报告
-  预览/          v5.12 Video > Force MP4 at boot（中文/英文）截图；v5.10 主页面 Live LUT 两行提示（中文/英文）截图，以及 v5.02/v4.99 及历史截图
+  源码/          NOVA-b527-v5.13-完整源码-20261230.zip（main 6d227f8 clean）
+  研究报告/      v5.13 开机强制 MP4/隐藏画质持久化报告、写卡记录；v5.12 开机强制 MP4 报告、写卡记录；v5.11 波轮双向切换修复报告、写卡记录；v5.10 回退 v5.05 + 首页两行提示报告、写卡记录；v5.09 构建策略回归报告、写卡记录（历史，v5.10 已回退）；v5.08 预览卡顿/按键堆积根因与修复报告、写卡记录（真机仍卡顿，被 v5.09 取代）；v5.07 红线修正报告、写卡记录；v5.06 内存换性能报告（未写卡、已被取代）；v5.05 胶囊渐显/渐隐与红色提示修复报告、独立审查报告、写卡记录；v5.04 六部门审计与修复报告、胶囊评估；v5.03 Open Gate/隐藏画质/码率/写卡报告，以及 v5.02 及历史报告
+  预览/          v5.12 Video > Force MP4 at boot（中文/英文）截图（界面与 v5.13 相同）；v5.10 主页面 Live LUT 两行提示（中文/英文）截图，以及 v5.02/v4.99 及历史截图
   发布说明.txt
   安装说明.txt
   README.txt     本文件
 
 快速升级：
-  - 从 v5.11 升级：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 新增一条中文菜单标签，必须一起更新；LUT/NOVALUTS 不变；v5.11 是上一版）。
-  - 从 v5.10 升级：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVA13 同时含 v5.11 波轮修复与 v5.12 开机 MP4；NOVAZH2 为 v5.12 字库）。
-  - 从 v5.09 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；NOVA13 以 v5.05 为基线并含 v5.10 首页提示、v5.11 波轮修复与 v5.12 开机 MP4；卡内文件不全时把 卡内文件/ 全部 21 个文件复制到卡根覆盖同名。
+  - 从 v5.12 升级：覆盖 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 未变，LUT/NOVALUTS 不变；v5.12 是上一版）。
+  - 从 v5.11 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVA13 含 v5.11 波轮修复、v5.12 开机强制 MP4 与 v5.13 修正；NOVAZH2 需要 v5.12 字库，新增“开机强制 MP4”菜单标签；v5.10 及更早还由 NOVA13 带来 v5.11 波轮修复）；卡内文件不全时把 卡内文件/ 全部 21 个文件复制到卡根覆盖同名。
   - 本包不含 NOVA.CFG（保留你自己的设置）、NOVA.RUN、NOVA.NEW 和 NOVA12.BIN。
   - 升级前请先备份卡根原有 NOVA13.BIN、NOVAZH2.BIN 与两份清单。
 
-v5.12 重点：
+v5.13（当前版本，已写卡 G: 58C1-0C1D；未真机）重点：
+  - NOVA13.BIN 579,940 B
+    SHA1   eda5a3c4b7ccfb5e40a24e63cdb6693c26ce7f16
+    SHA256 eb65bcd205a35f274e47edab483b8b47629089f7ca63d35e8ff0dca745dba9be
+  - NOVAZH2.BIN 272,386 B（与 v5.12 相同；797 strings / 608 chars / 6 fonts）
+    SHA1   b4b8bb7aacc1759c608e2901b219d6241ff1cc45
+    SHA256 9968af0cdebf2fd29dcc5e32b0e3070f8d88aded69665f4c834dfbfcbf566078
+  - 范围：相对 v5.12（main f326a59）1 个提交 6d227f8（最终 main 6d227f8 clean），只改 src/feat.c、src/feat.h（+103/−57）。
+  - 用户报告：“开机强制mp4有时候不生效，而且每次开机隐藏画质都会变成默认，不会保留关机前的设置”。
+  - 根因：v5.12 只在 feat_boot_apply 的早期时刻读一次 S+0x15c，相机稍后才加载成 AVCHD 时会错过强制；强制成功后不再复核；强制失败时调用 feat_apply_video 而格式仍是 AVCHD，该函数会把 cfg.vq 清掉，之后自动保存 vq=0，导致每次开机隐藏画质回默认。另有保存窗口：菜单打开时旧路径要等 2.5 s，快关机可能没写盘。
+  - 修复：只要 mp4boot 为 On 且不在录制，每次开机都武装 guard；等拍摄界面就绪（0x01d6dbd4=1）、NOVA 菜单关闭、非录制后先等 1 秒，在 12 秒窗口内每 1.5 秒用相机画质设置器重试 AVCHD→MP4；成功后继续观察 4 秒，若又回到 AVCHD 会重新强制。只处理格式 0；1/6/7 等其它模式不改。窗口到期仍未到 MP4 时保留 cfg.vq/Open Gate/4K 24p 的意图，等以后到达 MP4 再恢复视频功能，不再走清 vq 的失败回落。
+  - 保存：cfg.vq 变化时绕过 250/500 ms 序列化节流；菜单打开时 NOVA.NEW 的静止窗口从 2.5 s 缩短为 250 ms，菜单关闭立即尝试完整保存；其它设置仍为 2.5 s。250 ms 内硬断电仍可能丢失最后一次变化。
+  - 行为变化：开关 On 时，开机后 12 秒 guard 窗口内手动切 AVCHD 会被改回 MP4（v5.12 只做一次，手动改回后本次开机保持）；窗口结束后手动切 AVCHD 保持到下次开机。想保留 AVCHD 请把 Video 页末尾开关设为 Off；Off 时若相机是 AVCHD，隐藏画质无法应用。
+  - 验证：clean main 6d227f8 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 17/17（work/v513-anim-test；test_boot_forces_mp4 扩展 late_avchd、revert、fail_keeps_vq、quick_save）；host 回归 22/22 ×2 PASS（work/v513-host-regression/REPORT.md）；UI 与 v5.12 相同，沿用 v5.12 baseline；host 不能执行 ARM 画质设置器，未真机。
+  - 内存账：NOVA13 579,916 → 579,940 B（+24）；_end 0x901dc4；free 35,388 B；gcap 8,512 B（≥8,192，余量 320 B）；far_free 960 B；CN_POOLB 14,528 B；NOVAZH2 272,386 B 未变。
+  - 卡：v5.13 已写入当前 G: 58C1-0C1D（2026-12-30 17:16:25–17:16:26；写前 v5.12；写前卡根 23 文件已全部备份到 `work/v513-card-write-G-58C10C1D/backup-before/`；仅写 NOVA13.BIN + 两份清单，NOVAZH2 未写；写后卡根 23 文件、20 个非目标根文件逐字节未变、清单 10/10、无临时文件；见 研究报告/v513-write-record.md），尚未真机。写前 NOVA.CFG 的 vq=0（隐藏画质已丢失）；升级后需先重新选择一次隐藏画质。
+  - 风险/回退：升级只需写 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2/LUT/NOVALUTS 不变）。回退 v5.12：NOVA13 579,916 B / SHA1 0afd44c0… + NOVAZH2 272,386 B / b4b8bb7a… 及对应清单。
+  - 报告：v513-boot-mp4-persistence.md；v512-boot-mp4.md、v512-write-record.md；v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md 等。
+
+v5.12（上一版，已写卡）重点：
   - NOVA13.BIN 579,916 B
     SHA1   0afd44c04bf20d0c70543c31df5d5a31ddfc4033
     SHA256 6fb791573acf4521095573602b0f7b69aa806813e6cc7b4e2d0cdc816748813e
@@ -38,7 +56,7 @@ v5.12 重点：
   - 风险/回退：强制只针对 AVCHD，且只在开机时做一次；若相机拒绝设置器，重试 3 次后放弃（按旧逻辑处理）。相机 Rec Format 与 Rec Quality 绑定，从 AVCHD 切到 MP4 时会采用上述 MP4 画质；手动改回 AVCHD 本次开机不再回改。回退 v5.11：NOVA13 578,708 B / de9d4db4… + NOVAZH2 272,364 B / 20dc6173… 及对应清单。
   - 报告：v512-boot-mp4.md、v512-write-record.md；v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
 
-v5.11（上一版，已写卡）重点：
+v5.11（更早版本，已写卡）重点：
   - NOVA13.BIN 578,708 B
     SHA1   de9d4db42a2109c10171ee80ea3aab12dd0fb0b4
     SHA256 a27da4683f3fca22d517e0d79f536f01360874a2b02c04873af6f420f082e80a
