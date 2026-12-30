@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import ctypes
 import hashlib
+import io
 import json
 import os
 import platform
@@ -461,9 +462,15 @@ def extraction_ok() -> bool:
         BUNDLED_PY,
         EXTRACT_DIR / "engine" / "gx80inst" / "__main__.py",
         EXTRACT_DIR / "engine" / "data" / "targets.json",
-        EXTRACT_DIR / "engine" / "data" / "nova" / "NOVA-1.1.1.zip",
     ]
-    return all(p.is_file() for p in required)
+    if not all(p.is_file() for p in required):
+        return False
+    nova_dir = EXTRACT_DIR / "engine" / "data" / "nova"
+    try:
+        # 解压副本里的 NOVA 发布包可能是上游的 NOVA-1.1.1.zip，也可能已被换成 NOVA-5.13.0.zip
+        return nova_dir.is_dir() and any(nova_dir.glob("NOVA-*.zip"))
+    except OSError:
+        return False
 
 
 def ensure_extracted() -> bool:
@@ -570,6 +577,88 @@ def _patch_installer_model_names() -> None:
     except Exception as e:
         print(f"  [!] 安装器型号命名适配没应用成功（{e}）。")
         print("      如果相机提示找不到固件：把 SD 卡根目录的 GX80_V13.bin 复制改名为 GX85_V13.bin 再升级。")
+
+
+# 上游 nova_card.py 对发布包清单里的文件名限制为相机可读的 8.3 名称
+_NOVA_NAME_83_RE = re.compile(r"^[A-Z0-9_~!#$%&'()@^{}-]{1,8}(\.[A-Z0-9_~!#$%&'()@^{}-]{1,3})?$")
+
+
+def _nova_release_version() -> str:
+    """"v5.13" -> "5.13.0"（nova_card.py 清单要求 x.y.z 形式）。"""
+    parts = CARD_VERSION.lstrip("vV").split(".")
+    while len(parts) < 3:
+        parts.append("0")
+    return ".".join(parts[:3])
+
+
+def _patch_installer_nova_release() -> None:
+    """让安装器最后一步直接写本版 NOVA 卡内文件，而不是它自带的老版本 1.1.1。
+
+    上游安装器最后一步用 nova_card.py 安装 data/nova/NOVA-1.1.1.zip（老版本卡内文件）。
+    这里在解压副本里用 一键安装/卡内文件 现打一个符合 nova_card 清单规范的发布包
+    （NOVA-MANIFEST.json：name=NOVA、format=1、version=5.13.0、firmware=1.2+1.3），
+    替换掉 data/nova 里的老 zip —— 安装器装完卡上直接就是本版，不再依赖第 ⑥ 步兜底。
+    只改解压到用户目录的副本，仓库里的上游 zip 原样不动。
+    注意：nova_card 只接受 8.3 文件名，LUT 说明 txt / SHA256SUMS.txt 不进发布包（第 ⑥ 步照常写）。
+    """
+    nova_dir = EXTRACT_DIR / "engine" / "data" / "nova"
+    if not nova_dir.is_dir():
+        return
+    try:
+        payload, problems = card_payload()
+        if problems or not payload:
+            return
+        version = _nova_release_version()
+        zip_name = f"NOVA-{version}.zip"
+        files = []
+        entries = []
+        for name, sha, src in payload:
+            if not _NOVA_NAME_83_RE.match(name):
+                continue
+            data = src.read_bytes()
+            files.append({"path": name, "sha256": sha, "size": len(data)})
+            entries.append((name, data))
+        if not any(f["path"] == "GX80LDR.BIN" for f in files):
+            return
+        files.sort(key=lambda f: f["path"])
+        manifest = {
+            "build_date": time.strftime("%Y-%m-%dT00:00:00Z", time.gmtime()),
+            "files": files,
+            "firmware": ["1.2", "1.3"],
+            "format": 1,
+            "loader_api_level": 1,
+            "name": "NOVA",
+            "version": version,
+        }
+        manifest_bytes = json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, data in [("NOVA-MANIFEST.json", manifest_bytes)] + entries:
+                zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0))   # 固定时间戳，重复运行字节一致
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(zi, data)
+        zbytes = buf.getvalue()
+        target = nova_dir / zip_name
+        if not target.is_file() or target.read_bytes() != zbytes:
+            tmp = target.with_name(target.name + ".tmp")
+            tmp.write_bytes(zbytes)
+            os.replace(tmp, target)
+        digest = hashlib.sha256(zbytes).hexdigest()
+        sha_path = nova_dir / (zip_name + ".sha256")
+        sha_line = f"{digest}  {zip_name}\n"
+        if not sha_path.is_file() or sha_path.read_text(encoding="utf-8", errors="replace") != sha_line:
+            sha_path.write_text(sha_line, encoding="utf-8", newline="\n")
+        # data/nova 只留这一份发布包，免得上游按“唯一 zip / 最新 mtime”挑到老的 NOVA-1.1.1.zip
+        for p in list(nova_dir.glob("NOVA-*.zip")) + list(nova_dir.glob("NOVA-*.zip.sha256")):
+            if p.name not in (zip_name, zip_name + ".sha256"):
+                try:
+                    p.unlink()
+                except OSError:
+                    pass
+        print(f"  [OK] 安装器最后一步将直接写入本版 NOVA {version} 卡内文件（{len(files)} 个）")
+    except Exception as e:
+        print(f"  [!] 安装器发布包替换没成功（{e}），安装器最后会写它自带的老版本，")
+        print("      助手第 ⑥ 步仍会把 v5.13 的 21 个文件补齐。")
 
 
 # --------------------------------------------------------------------------- 卡内文件校验与写入
@@ -1496,6 +1585,7 @@ def run_installer_gui() -> bool:
         print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
         return False
     _patch_installer_model_names()    # 按 DMC-GX85 / GX80 / GX7MK2 自动命名卡上升级文件
+    _patch_installer_nova_release()   # 安装器最后一步直接写本版 v5.13 卡内文件，而不是自带的老版本 1.1.1
     print("  安装器窗口马上弹出，请按窗口里的中文提示走完 5 个阶段：")
     print("  Connect → Back up → Update 1 → Update 2 → Finish")
     print("  看到 All done 后关闭安装器窗口；助手会自动核对结果并继续，")
