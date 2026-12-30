@@ -515,9 +515,11 @@ def _patch_installer_model_names() -> None:
     上游 1.1.1 的 targets.json 只记录了 DMC-GX80 / DMC-GX7MK2 的平台码：国行 DMC-GX85
     读不到 EEPROM 平台码时会回退成 GX80_V13.bin，但国行机身只认 GX85_V13.bin，必须手动改名。
     这里只改解压到用户目录的副本（仓库里的上游 zip 原样不动，SHA-256 校验照旧）：
-      1) targets.json：card_prefix_by_model 增加 DMC-GX85 -> GX85_；官方固件搜索路径补 GX85 名称；
-      2) targets.py：DMC-GX85 的平台码固定用 GX85_（即使 EEPROM 读到别的值也按 GX85 命名）；
-      3) card.py：GX85_ 只改文件名，不强制单文件根目录布局（单文件布局只有日版 GX7M2 需要）。
+      1) targets.json：card_prefix_by_model 增加 DMC-GX85 -> GX85_；官方固件搜索路径按版本补 GX85 名称；
+      2) targets.py：DMC-GX85 的平台码固定用 GX85_（即使 EEPROM 读到别的值也按 GX85 命名）。
+    卡布局沿用上游逻辑：平台码 GX85_ 与 profile 自带 GX80_ 不同，安装器会自动按 single 布局整理卡根
+    （除 DCIM 外移到 DCIM/NOVAHOLD/<时间>/，升级文件写 GX85_V13.bin）——这是上游在国行 GX85 上真机验证过的
+    刷机路径。旧版本助手曾在 card.py 里禁用过 GX85_ 的 single 布局，这里顺手还原成上游原样。
     """
     engine = EXTRACT_DIR / "engine"
     tj = engine / "data" / "targets.json"
@@ -535,7 +537,12 @@ def _patch_installer_model_names() -> None:
                 o = fw.get("official_package") or {}
                 search = o.get("search")
                 if isinstance(search, list):
-                    for extra in ("~/Downloads/GX85_V13.bin", "~/Downloads/GX85_V13.zip"):
+                    ver = str(fw.get("label", "")).replace(".", "") or "13"
+                    want = (f"~/Downloads/GX85_V{ver}.bin", f"~/Downloads/GX85_V{ver}.zip")
+                    for s in [s for s in search if s.startswith("~/Downloads/GX85_V") and s not in want]:
+                        search.remove(s)      # 清掉旧版助手误加到别的固件版本里的条目
+                        changed = True
+                    for extra in want:
                         if extra not in search:
                             search.append(extra)
                             changed = True
@@ -554,11 +561,10 @@ def _patch_installer_model_names() -> None:
                 os.replace(tmp, tp)
         if cp.is_file():
             text = cp.read_text(encoding="utf-8")
-            old = '    if code != own_prefix:\n        p["card_layout"] = "single"'
-            new = '    if code != own_prefix and code != "GX85_":\n        p["card_layout"] = "single"'
-            if old in text and new not in text:
+            old = 'if code != own_prefix and code != "GX85_":'
+            if old in text:               # 撤销旧版助手禁用 GX85_ single 布局的改动，恢复上游原样
                 tmp = cp.with_name(cp.name + ".tmp")
-                tmp.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+                tmp.write_text(text.replace(old, "if code != own_prefix:", 1), encoding="utf-8", newline="\n")
                 os.replace(tmp, cp)
     except Exception as e:
         print(f"  [!] 安装器型号命名适配没应用成功（{e}）。")
@@ -1168,6 +1174,7 @@ def _open_zadig_manual() -> bool:
     try:
         _prepare_zadig_work()
         if is_admin():
+            _close_other_zadig()      # 清掉残留的 Zadig 进程，避免单实例互斥挡住新窗口
             proc = subprocess.Popen([str(ZADIG_EXE)], cwd=str(ZADIG_WORK))
             _ZADIG_LIVE["proc"] = proc
             _ZADIG_LIVE["main"] = 0
@@ -1379,7 +1386,7 @@ def latest_engine_log_since(t0: datetime) -> Optional[Path]:
                 candidates.append((st.st_mtime, p))
         except OSError:
             pass
-    return max(candidates)[1] if candidates else None
+    return max(candidates, key=lambda x: x[0])[1] if candidates else None
 
 
 def install_outcome(t0: datetime) -> tuple:
@@ -1418,6 +1425,8 @@ def run_installer_gui() -> bool:
     print("  Connect → Back up → Update 1 → Update 2 → Finish")
     print("  看到 All done 后关闭安装器窗口；助手会自动核对结果并继续，")
     print("  不用在本窗口按任何键。")
+    print("  两点注意：① 选 SD 卡时选相机里那张（看容量/卷标）；")
+    print("            ② 安装器说卡已就绪/已弹出后，等 2～3 秒再拔卡（刚写完就拔可能没落盘）。")
     t0 = datetime.now()
     try:
         proc = subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
@@ -1438,7 +1447,9 @@ def run_installer_gui() -> bool:
         return False
     print("  [X] 安装器没有走到最后（可能中途取消、报错或窗口被提前关闭）。")
     print("      为安全起见，这次不会写 SD 卡。")
-    print("      按安装器里的提示处理后，重新双击 一键开始.bat 即可；")
+    print("      若安装器报 SD loader test FAILED / final check failed：多半是拔卡太快写入没落盘，")
+    print("      或选的不是相机里那张卡；把相机里那张卡插回读卡器、等 2～3 秒再拔，重新双击 一键开始.bat。")
+    print("      按安装器里的提示处理后重新双击 一键开始.bat 即可；")
     print("      已刷好的部分不会重复刷，安装器会自动接着做。")
     log = latest_engine_log_since(t0)
     if log is not None:
@@ -1489,6 +1500,23 @@ def preflight() -> Optional[list]:
                     _fsync_write(tmp, data)
                     os.replace(tmp, dst)
                 print(f"  [OK] 官方固件已备好：{dst}")
+                # 上游安装器按 search 顺序找官方固件，~/Downloads/GX80_V13.zip 排在 .bin 前面；
+                # 那里若有一个坏的/旧版本的 zip，安装器会直接报错而不是改用我们备好的 .bin，这里先提醒（不删用户文件）。
+                zpath = downloads / "GX80_V13.zip"
+                if zpath.is_file():
+                    ok_zip = False
+                    try:
+                        with zipfile.ZipFile(zpath) as z:
+                            for zn in z.namelist():
+                                if zn.upper().endswith(".BIN") and \
+                                        hashlib.sha256(z.read(zn)).hexdigest() == OFFICIAL_BIN_SHA:
+                                    ok_zip = True
+                                    break
+                    except Exception:
+                        ok_zip = False
+                    if not ok_zip:
+                        print(f"  [!] 发现 {zpath} 不是可用的松下官方 v1.3 包（安装器会优先读它并报错）；")
+                        print("      请手动把它改名或移到别处后再运行（助手不会删你的文件）。")
         except Exception as e:
             errors.append(f"官方固件处理失败：{e}")
 
