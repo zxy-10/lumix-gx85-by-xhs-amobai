@@ -1,10 +1,10 @@
 # NOVA b527 Chinese Custom Firmware · Panasonic Lumix GX85 / GX80
 
-> **✅ Real-hardware verification status**: v5.02 (2026-12-29) and v5.03 have been confirmed working on real GX85 / GX80 hardware; **current release v5.11 (2026-12-30) is written to the card (G: 3F66-CBCA) but not yet verified on a real camera** — its firmware uses the v5.05 baseline plus the two home-page long-press hints and a fix for bi-directional dial switching in compact film / Live LUT live preview (after upgrading, verify per section 3 of `开发资料/v5.11-发布包/安装说明.txt`). Supports **DMC-GX80 / GX85 / GX7 Mark II**, camera firmware **v1.3 only** (no v1.2, no `NOVA12.BIN`). SD-card payload only: remove the card to return to stock firmware; nothing inside the camera is modified.
+> **✅ Real-hardware verification status**: v5.02 (2026-12-29) and v5.03 have been confirmed working on real GX85 / GX80 hardware; **current release v5.12 (2026-12-30) is written to the card (G: DD20-814C) but not yet verified on a real camera** — its firmware uses the v5.05 baseline plus the two home-page long-press hints, the bi-directional dial switching fix for compact film / Live LUT live preview, and a force-MP4-at-boot feature (Video page toggle *Force MP4 at boot*, default On) (after upgrading, verify per section 3 of `开发资料/v5.12-发布包/安装说明.txt`). Supports **DMC-GX80 / GX85 / GX7 Mark II**, camera firmware **v1.3 only** (no v1.2, no `NOVA12.BIN`). SD-card payload only: remove the card to return to stock firmware; nothing inside the camera is modified.
 >
 > **🚀 Install only: open `一键安装/` and double-click `一键开始.bat`, click "Yes" on the one-time User Account Control prompt, then follow the Chinese prompts.** That folder is self-contained and fully offline — no extra downloads, no menu numbers. The WinUSB driver is installed automatically (the helper selects `04DA:2370` and clicks Install Driver itself). Reverse-engineering sources, research reports and extra tools live in `开发资料/`.
 
-This repository is a **Chinese custom and feature-extension branch** of the upstream English [NOVA](https://github.com/frxncyyy/nova) (**v1.0.0 / 2026-12-02**, referred to below as "upstream"). It is not a translation-only fork: on top of the shared loader API level 1 it rebuilds the Chinese UI and on-demand font pack, rewrites the grain/light-effect system, the high-bitrate video system, fine-tuning interaction and cache/prefetch pipeline, and fixes multiple stutters and state-machine edge cases present in rapid operation. **Current sole release: v5.11 (2026-12-30, 21 card-root files).**
+This repository is a **Chinese custom and feature-extension branch** of the upstream English [NOVA](https://github.com/frxncyyy/nova) (**v1.0.0 / 2026-12-02**, referred to below as "upstream"). It is not a translation-only fork: on top of the shared loader API level 1 it rebuilds the Chinese UI and on-demand font pack, rewrites the grain/light-effect system, the high-bitrate video system, fine-tuning interaction and cache/prefetch pipeline, and fixes multiple stutters and state-machine edge cases present in rapid operation. **Current sole release: v5.12 (2026-12-30, 21 card-root files).**
 
 **Comparison baseline**: upstream `NOVA-1.0.0.zip` (1,267,168 B, 9 card files, SHA-256 `844a89cff973cfb0728ef96784239b20aaf9ec9bffdf9740c5217d0f8461cc8c`, built 2026-12-02). Both share loader API level 1, but the card file set and memory layout differ — **never mix files from the two**.
 
@@ -12,9 +12,9 @@ This repository is a **Chinese custom and feature-extension branch** of the upst
 
 ## 1. Positioning & Compatibility
 
-| Dimension | Upstream English NOVA v1.0.0 | This Chinese fork v5.11 |
+| Dimension | Upstream English NOVA v1.0.0 | This Chinese fork v5.12 |
 |---|---|---|
-| Nature | English community firmware, marked pre-release | Chinese custom + self-developed extension branch (b527 → v5.11) |
+| Nature | English community firmware, marked pre-release | Chinese custom + self-developed extension branch (b527 → v5.12) |
 | Bodies / firmware | GX80 / GX85 / GX7 Mark II, camera 1.2 / 1.3 | Same bodies, camera **v1.3 only** (1.2 retired from v4.74) |
 | Card files | 9 (`GX80LDR.BIN`, NOVA12/13, NOVALANG, THEME2UI, THEMEDCW, NOVALUTS, NOVA-MANIFEST.json, README) | **21** (adds `NOVAZH2.BIN`, `NOVALUTS.IDX`, `LUT01..11.GX3`, Chinese LUT name tables, checksum lists, shutter sound; removes language & S9 theme packs) |
 | Main payload | `NOVA13.BIN` 637,020 B | `NOVA13.BIN` **578,708 B** (smaller, frees RAM for caches and Chinese) |
@@ -26,7 +26,7 @@ This repository is a **Chinese custom and feature-extension branch** of the upst
 
 ## 2. Complete Numbered List of Upgrades vs Upstream NOVA
 
-Grouped by **Grain & light effects → Video & playback limits → Fine-tuning & imaging → Smoothness → Chinese UI & LUT → Installation & verification**. Smoothness figures come from Unicorn ARM / PC debug simulators and host regressions on this fork's own v4.69/v4.70 baselines (upstream was not timed under the same scripts, so no invented "X% faster than upstream" claims); v5.02 / v5.03 are confirmed working on real hardware; v5.11 is written to the card but not yet verified on real hardware.
+Grouped by **Grain & light effects → Video & playback limits → Fine-tuning & imaging → Smoothness → Chinese UI & LUT → Installation & verification**. Smoothness figures come from Unicorn ARM / PC debug simulators and host regressions on this fork's own v4.69/v4.70 baselines (upstream was not timed under the same scripts, so no invented "X% faster than upstream" claims); v5.02 / v5.03 are confirmed working on real hardware; v5.12 is written to the card but not yet verified on real hardware.
 
 ### A. Grain & film light-effect system (1–10)
 
@@ -89,7 +89,7 @@ Grouped by **Grain & light effects → Video & playback limits → Fine-tuning &
 
 ### E. Chinese UI, status display & LUT (43–50)
 
-43. **On-demand Chinese font pack**: `NOVAZH2.BIN` (796 strings / 608 chars / 6 sizes) + `cn/src/cn.c`, safe English fallback, 500 ms reload retry.
+43. **On-demand Chinese font pack**: `NOVAZH2.BIN` (797 strings / 608 chars / 6 sizes; v5.12 adds the one menu label “Force MP4 at boot → 开机强制 MP4”, no new glyphs) + `cn/src/cn.c`, safe English fallback, 500 ms reload retry.
 44. **11 menu themes + 54 icons**: Cloud / Mint / Sky / Peach / Lavender / Teal / Black / Rose / Sand / Ocean / Plum, 54 2-bit 4-level 28×28 icons, circular icon bases, opaque cards; wallpaper and card-usage widgets removed.
 45. **Status chip shows both film + Live LUT names** (v4.92/v4.98): upstream-derived 176×28 chip truncated the film name with an ellipsis; expanded to **304×24**, LUT names localised, **all 70 films × 87 LUTs = 6,090 combinations shown with 0 truncation** (widest 277 px).
 46. **6-line beginner "Import guide"** on the Live LUT page top bar (v4.94–v4.96), plus `.CUB` wording throughout the import dialog: 8.3 filename rules, `LUTS\NAMES.TXT` Chinese alias format, backup warning because import deletes source `.CUB`.
@@ -100,12 +100,12 @@ Grouped by **Grain & light effects → Video & playback limits → Fine-tuning &
 
 ### F. Installation, verification & openness (51–54)
 
-51. **Unmodified upstream Chinese GUI installer + fully offline one-click flow (including automatic driver install)**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled verbatim (source in `开发资料/安装器源码/`), plus Zadig 2.9 and Panasonic's official v1.3 firmware. Double-click `一键安装/一键开始.bat`: it requests administrator rights once (click Yes on the UAC prompt — Windows requires it to install a driver), then verifies all files → waits for the SD card → polls the camera's USB service interface `04DA:2370` every 2 seconds; when WinUSB is missing it **drives the bundled Zadig 2.9 automatically** (lists all devices, checks each entry's USB ID to select `04DA 2370`, clicks Install Driver, and confirms through the Windows device service that WinUSB is bound; only if that fails does it open Zadig for manual fallback) → launches the Chinese GUI installer → waits for the window to close and verifies this run's result → detects the re-inserted SD card, writes all 21 v5.11 card files, verifies each hash and ejects safely. No internet, no menu numbers, no manual clicking in Zadig, and no Enter key needed after installing the driver.
-52. **Strict v1.3-only gates**: `verify_v13.py` rejects FW=12; v5.11 `_end 0x901e04`, free 35,324 B, gcap 8,512 B (floor 8,192), far_free 960; `mkv13` 626/0; host animation 16/16, regressions 22/22 ×2 deterministic.
-53. **Full byte-exact checksums**: 122 package SHA-256 entries, 10 card SHA-1 + 10 card SHA-256 entries, repository-wide `MANIFEST-GITHUB-SHA256.txt`.
+51. **Unmodified upstream Chinese GUI installer + fully offline one-click flow (including automatic driver install)**: `EDTmagiclab/nova-zh-cn` v1.1.1 bundled verbatim (source in `开发资料/安装器源码/`), plus Zadig 2.9 and Panasonic's official v1.3 firmware. Double-click `一键安装/一键开始.bat`: it requests administrator rights once (click Yes on the UAC prompt — Windows requires it to install a driver), then verifies all files → waits for the SD card → polls the camera's USB service interface `04DA:2370` every 2 seconds; when WinUSB is missing it **drives the bundled Zadig 2.9 automatically** (lists all devices, checks each entry's USB ID to select `04DA 2370`, clicks Install Driver, and confirms through the Windows device service that WinUSB is bound; only if that fails does it open Zadig for manual fallback) → launches the Chinese GUI installer → waits for the window to close and verifies this run's result → detects the re-inserted SD card, writes all 21 v5.12 card files, verifies each hash and ejects safely. No internet, no menu numbers, no manual clicking in Zadig, and no Enter key needed after installing the driver.
+52. **Strict v1.3-only gates**: `verify_v13.py` rejects FW=12; v5.12 `_end 0x901dc4`, free 35,388 B, gcap 8,512 B (floor 8,192), far_free 960; `mkv13` 626/0; host animation 17/17, regressions 22/22 ×2 deterministic.
+53. **Full byte-exact checksums**: 126 package SHA-256 entries, 10 card SHA-1 + 10 card SHA-256 entries, repository-wide `MANIFEST-GITHUB-SHA256.txt`.
 54. **Fully open source**: complete card source (`src/`, `cn/`, `gen/`, `host/`, `tools/`, `test/`), installer source, LUT tool, per-version reports and previews; `.gitattributes * -text` prevents line-ending corruption.
 
-### G. v5.03–v5.11 updates (55–61)
+### G. v5.03–v5.12 updates (55–62)
 
 55. **Viewfinder chip / temporary note banner fade in & out** (v5.05): the normal status chip (304×24) and the temporary note banner shown when a menu closes (640×48) now fade in/out in 32 steps (~220–230 ms), reusing the existing sprite and `chip_alpha()` with no new frame buffers or heap allocations (~92 B static state); the boot chip keeps its 0.5 s fade, and menu / TV / system-UI pre-emption stays hard-cut.
 56. **"clip marked playable" success note now green** (v5.05): after recording high-bitrate video the repair-success note used the warning orange-red; v5.05 routes it through `feat_note_ok()` (`T.ok`, RGB 95,211,141), while the failure note stays orange-red `T.warn`. Still shown for 4 s with fade.
@@ -114,10 +114,11 @@ Grouped by **Grain & light effects → Video & playback limits → Fine-tuning &
 59. **v5.05 verification & gates**: clean main `4180c8f` builds; `verify_v13.py` PASS; host animation 15/15, existing regressions 22/22 ×2 PASS; `mkv13` 626/0; `_end 0x901f04`, free 35,068 B, gcap 8,320 B (128 B margin), far_free 960.
 60. **v5.10 reverts the firmware to the v5.05 baseline and adds two home-page hints**: at the user's request the firmware code goes back to v5.05 (main `4180c8f`); the `-Os` build, 21 KB prefetch pool and v5.08 preview warm-up / QBATCH removal from v5.06–v5.09 are **not** in this release. Only `cn/lang/zh.txt`, `cn/src/cn.c` and `src/menu.c` change (+12/−2, final main `69753da`): below the 484×160 Live LUT block on the home page two F_XS lines are added — “长按相册进入胶片预览 / 长按 Fn2 进入 LUT 预览” (English source strings Hold PLAY for film preview / Hold Fn2 for Live LUT preview). Two translations and the character “册” are added, `NOVAZH2.BIN` is rebuilt at 272,364 B (796 strings / 608 chars), and the Chinese prefetch pool shrinks 16,384 → 15,872 B to keep gcap. Gates: `mkv13` 626/0, `verify_v13.py` PASS, host animation 15/15, regressions 22/22 ×2; `_end 0x901dc4`, free 35,388 B, gcap 8,576 B (384 B margin), far_free 960; written to G: 3F66-CBCA, not yet verified on real hardware.
 61. **v5.11 fixes bi-directional dial switching in compact film / Live LUT live preview**: in v5.10, `fw.c` `key_after()` mapped the dial in all compact previews to `K_RIGHT`/`K_LEFT`, while in the film strip / Live LUT `key_peek()` `K_RIGHT` means “fine-tune” and exits the compact preview — so dialling down fell into fine-tune and only dialling up selected the previous item. v5.11 adds `menu_compact_list()` (true only for the compact film strip / Live LUT) and `menu_dial_key(d)`: for those two lists `d>0→K_DOWN` (next item) and `d<0→K_UP` (previous item); other compact settings pages keep `K_RIGHT`/`K_LEFT` (value change); non-compact pages and physical arrow keys are unchanged (Right still fine-tunes). Relative to v5.10 (main `69753da`) it is one commit `091ec97` touching only `src/fw.c`, `src/menu.c`, `src/menu.h` (+15/−4), final main `091ec97`; home hints, font pack and prefetch pool/build options are untouched. New host case `test_preview_dial_steps_both_ways`; animation tests 16/16 PASS. `NOVA13.BIN` 578,644 → 578,708 B (+64), `NOVAZH2.BIN` 272,364 B unchanged; `_end 0x901e04`, free 35,324 B, gcap 8,512 B (320 B margin), far_free 960; **written to the card, not yet verified on real hardware**.
+62. **v5.12 forces Rec Format=MP4 at boot**: about 1 second after the shooting screen is ready, if the camera Rec Format is AVCHD (`S+0x15c=0`) it calls the camera's own quality setter `0x36c134` (rewritten to `0x36c214` on v1.3) with a stock MP4 qid — the setter derives Rec Format from the qid and runs the camera's own apply chain instead of writing `S+0x15c` directly; already-MP4 or other camera modes (1/6/7) are left alone. Quality prefers the camera-saved MP4 qid (`S+0x1db`, must be in the stock MP4 list `0x1d2100c`), else `0x25` (4K 30p), else the first list entry. Guards: never while the NOVA menu is open or recording; at most 3 attempts, 2 seconds apart; failure falls back to the old path. If Open Gate / 4K 24p / Hidden quality restores were deferred at boot they run after MP4 is applied. New toggle at the end of the Video page **Force MP4 at boot / 开机强制 MP4** (`IT_TOGGLE`, default On, new `NOVA.CFG` key `mp4boot`, default/invalid = 1); Off keeps the camera's own Rec Format; manually selecting AVCHD again is not reverted during the same boot. Relative to v5.11 (main `091ec97`) it is one commit `f326a59` (final main `f326a59`) touching `src/feat.c`, `src/feat.h`, `src/pages.c`, `cn/lang/zh.txt`, `cn/src/cn.c` (+99/−4). `NOVA13.BIN` 578,708 → 579,916 B (+1,208), `NOVAZH2.BIN` 272,364 → 272,386 B (796→797 strings, 608 chars unchanged); `CN_POOLB` 15,872 → 14,528 B (−1,344); `_end 0x901dc4`, free 35,388 B, gcap 8,512 B (320 B margin), far_free 960. New host case `test_boot_forces_mp4`; animation tests 17/17 PASS, regressions 22/22 ×2 PASS; Video page t2 baseline updated (264 px on the right pager/scrollbar area); new screenshots `预览/v512-mp4boot-zh.png` and `v512-mp4boot-en.png`; **written to the card (G: DD20-814C), not yet verified on real hardware**.
 
 ### Features intentionally NOT included (honest boundaries)
 
-This is **not** a strict superset of upstream: no S9 full settings menu (145 items + My Menu), no camera native menu themes (`THEME2UI.BIN` / `THEMEDCW.BIN`), no multi-language pack (`NOVALANG.BIN`), no upstream Installer / Remove NOVA, no 1080p USB Webcam app. Known leftovers: same-page non-value state changes not redrawn while a toast is visible (P1), QBATCH rapid presses, some P2/Low items and test gaps (see `开发资料/v5.11-发布包/发布说明.txt` and `研究报告/v504-department-audit.md`). `.cube` LUTs are not prewarmed and may read the card once on first switch.
+This is **not** a strict superset of upstream: no S9 full settings menu (145 items + My Menu), no camera native menu themes (`THEME2UI.BIN` / `THEMEDCW.BIN`), no multi-language pack (`NOVALANG.BIN`), no upstream Installer / Remove NOVA, no 1080p USB Webcam app. Known leftovers: same-page non-value state changes not redrawn while a toast is visible (P1), QBATCH rapid presses, some P2/Low items and test gaps (see `开发资料/v5.12-发布包/发布说明.txt` and `研究报告/v504-department-audit.md`). `.cube` LUTs are not prewarmed and may read the card once on first switch.
 
 ---
 
@@ -143,14 +144,14 @@ The repo is split in three: **`一键安装/` holds only what installation needs
 | Path | Purpose |
 |---|---|
 | `一键安装/` | **Sole install entry, 35 self-contained files** |
-| `一键安装/一键开始.bat` | **Double-click for the full offline one-click flow**: one-time admin prompt → check files → wait for card → automatic WinUSB install → upstream installer → verify result → write & verify v5.11 |
+| `一键安装/一键开始.bat` | **Double-click for the full offline one-click flow**: one-time admin prompt → check files → wait for card → automatic WinUSB install → upstream installer → verify result → write & verify v5.12 |
 | `一键安装/小白操作指南.md` | Beginner guide, four red lines, installer 5-stage walkthrough, troubleshooting |
 | `一键安装/NOVA-Installer-1.1.1-windows-x64.zip` | Unmodified upstream `EDTmagiclab/nova-zh-cn` v1.1.1 Chinese GUI installer (bundled Python 3.12 + libusb) |
 | `一键安装/Zadig/`, `一键安装/松下官方固件/` | Zadig 2.9 + GPLv3 licences; Panasonic official v1.3 archive + checksums |
-| `一键安装/卡内文件/`, `一键安装/校验/` | 21 v5.11 card-root files + package SHA-256 list (also used for manual card writes) |
+| `一键安装/卡内文件/`, `一键安装/校验/` | 21 v5.12 card-root files + package SHA-256 list (also used for manual card writes) |
 | `WiFi传图APP-影渡GX85/` | **Standalone phone-side tool**: GX85/GX80 Wi-Fi photo-transfer Android APK + third-party licences |
-| `开发资料/NOVA-b527-v5.11-发布包-20261230.zip` | Original full release archive (54 research reports + 41 previews) |
-| `开发资料/v5.11-发布包/` | Extracted release mirror: full source zip (main `091ec97`), changelogs, card & checksum lists (reports/previews are in the full zip) |
+| `开发资料/NOVA-b527-v5.12-发布包-20261230.zip` | Original full release archive (56 research reports + 43 previews) |
+| `开发资料/v5.12-发布包/` | Extracted release mirror: full source zip (main `f326a59`), changelogs, card & checksum lists (reports/previews are in the full zip) |
 | `开发资料/安装器源码/` | Complete source of the upstream Chinese installer |
 | `开发资料/NOVA-LUT一键导入工具/` | Any common text LUT → standard `.CUB` with custom Chinese display name |
 | `MANIFEST-GITHUB-SHA256.txt` | Byte-exact SHA-256 manifest of every repo file except the manifest itself |
@@ -161,10 +162,9 @@ The repo is split in three: **`一键安装/` holds only what installation needs
 
 1. Back up existing `NOVA13.BIN`, `NOVAZH2.BIN`, `SHA1SUMS.TXT`, `SHA256SUMS.txt` (full card backup including `LUTS/` recommended).
 2. Copy all **21 files** from `一键安装/卡内文件/` to the SD card root, overwriting same names.
-   - **From v5.10**: overwrite only `NOVA13.BIN`, `SHA1SUMS.TXT`, `SHA256SUMS.txt` (`NOVAZH2.BIN`, `LUT`/`NOVALUTS` unchanged).
-   - **From v5.09**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists (the hint adds the character “册” and two translations).
-   - **From v5.05–v5.08**: likewise overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists; `NOVA13.BIN` returns to the v5.05 code baseline.
-   - **From v5.04 or earlier**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists; copy all 21 if the card is incomplete.
+   - **From v5.11**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists (`NOVAZH2.BIN` gains one Chinese menu label “开机强制 MP4” and must be updated too; `LUT`/`NOVALUTS` unchanged).
+   - **From v5.10**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists (`NOVA13` now carries both the v5.11 dial fix and v5.12 boot MP4; `NOVAZH2` is the v5.12 font pack).
+   - **From v5.09 or earlier**: overwrite `NOVA13.BIN`, `NOVAZH2.BIN` and both checksum lists; `NOVA13` is on the v5.05 baseline plus the v5.10 home hints, v5.11 dial fix and v5.12 boot MP4; copy all 21 if the card is incomplete.
 3. Verify 10 card-root files against `一键安装/卡内文件/SHA256SUMS.txt` (10/10).
 4. Safely eject the card, insert into the camera, power on.
 
@@ -172,7 +172,7 @@ The repo is split in three: **`一键安装/` holds only what installation needs
 
 ### First-time install from stock (requires a one-time loader write)
 
-**Easiest path: open `一键安装/`, double-click `一键开始.bat`, click "Yes" on the one-time User Account Control prompt, then follow the Chinese prompts — fully offline.** Zadig 2.9 and Panasonic's official v1.3 firmware are bundled in the same folder. The helper requests administrator rights once (Windows requires it for driver installation), then in the elevated window verifies SHA-256 hashes, stages the official firmware in Downloads, waits for the SD card, and polls the camera interface `04DA:2370` every 2 seconds. When the WinUSB driver is missing it **drives the bundled Zadig automatically**: presets `List All Devices` and default `WinUSB`, checks each entry's USB ID to select `04DA 2370`, clicks Install Driver, and confirms through the Windows device service that WinUSB is bound before continuing (only if that fails does it open Zadig for a manual fallback). It then launches the unmodified upstream 1.1.1 Chinese GUI installer, waits for its window to close and verifies this run's result, then detects the re-inserted SD card and writes + verifies all 21 v5.11 card files (that final card write **cannot be skipped** because the installer embeds upstream 1.1.1 card files). If the installer is cancelled or fails, the helper does not touch the card. Full beginner guide: `一键安装/小白操作指南.md`. Card-write only: `一键开始.bat --card-only` (no admin needed); advanced menu: `--menu`; logs: `--logs`.
+**Easiest path: open `一键安装/`, double-click `一键开始.bat`, click "Yes" on the one-time User Account Control prompt, then follow the Chinese prompts — fully offline.** Zadig 2.9 and Panasonic's official v1.3 firmware are bundled in the same folder. The helper requests administrator rights once (Windows requires it for driver installation), then in the elevated window verifies SHA-256 hashes, stages the official firmware in Downloads, waits for the SD card, and polls the camera interface `04DA:2370` every 2 seconds. When the WinUSB driver is missing it **drives the bundled Zadig automatically**: presets `List All Devices` and default `WinUSB`, checks each entry's USB ID to select `04DA 2370`, clicks Install Driver, and confirms through the Windows device service that WinUSB is bound before continuing (only if that fails does it open Zadig for a manual fallback). It then launches the unmodified upstream 1.1.1 Chinese GUI installer, waits for its window to close and verifies this run's result, then detects the re-inserted SD card and writes + verifies all 21 v5.12 card files (that final card write **cannot be skipped** because the installer embeds upstream 1.1.1 card files). If the installer is cancelled or fails, the helper does not touch the card. Full beginner guide: `一键安装/小白操作指南.md`. Card-write only: `一键开始.bat --card-only` (no admin needed); advanced menu: `--menu`; logs: `--logs`.
 
 ---
 
@@ -180,10 +180,10 @@ The repo is split in three: **`一键安装/` holds only what installation needs
 
 | Item | Value |
 |---|---|
-| Package | `NOVA-b527-v5.11-发布包-20261230.zip`, 11,237,916 B, SHA-256 `56fc7bfd7ec49fc954d2456d3f60bd9d9162e26a15c7447ae5a6c699b32fc597` |
-| Main payload | `NOVA13.BIN` 578,708 B, SHA-1 `de9d4db42a2109c10171ee80ea3aab12dd0fb0b4`, SHA-256 `a27da4683f3fca22d517e0d79f536f01360874a2b02c04873af6f420f082e80a`; `NOVAZH2.BIN` 272,364 B, SHA-1 `20dc6173c8273c4ae00034b9520527bdecaeb883` (same as v5.10) |
-| Gates | `verify` PASS; `mkv13` 626/0; host animation 16/16, regressions 22/22 ×2; `_end 0x901e04`, free 35,324 B, gcap 8,512 B (floor 8,192, 320 B margin), far_free 960 |
-| Hardware | **v5.02 / v5.03 confirmed working on a real camera**; v5.11 written to the card (G: 3F66-CBCA), not yet verified on a real camera (2026-12-30) |
+| Package | `NOVA-b527-v5.12-发布包-20261230.zip`, 11,306,663 B, SHA-256 `27f297e86d55f7a20321449af4e2c4b5dc88a8b28a74cc0a120cf0bf7d259e65` |
+| Main payload | `NOVA13.BIN` 579,916 B, SHA-1 `0afd44c04bf20d0c70543c31df5d5a31ddfc4033`, SHA-256 `6fb791573acf4521095573602b0f7b69aa806813e6cc7b4e2d0cdc816748813e`; `NOVAZH2.BIN` 272,386 B, SHA-1 `b4b8bb7aacc1759c608e2901b219d6241ff1cc45`, SHA-256 `9968af0cdebf2fd29dcc5e32b0e3070f8d88aded69665f4c834dfbfcbf566078` |
+| Gates | `verify` PASS; `mkv13` 626/0; host animation 17/17, regressions 22/22 ×2; `_end 0x901dc4`, free 35,388 B, gcap 8,512 B (floor 8,192, 320 B margin), far_free 960 |
+| Hardware | **v5.02 / v5.03 confirmed working on a real camera**; v5.12 written to the card (G: DD20-814C), not yet verified on a real camera (2026-12-30) |
 
 ```bash
 sha256sum -c MANIFEST-GITHUB-SHA256.txt          # whole repository
@@ -201,12 +201,12 @@ sha1sum -c SHA1SUMS.TXT && sha256sum -c SHA256SUMS.txt   # card root or 卡内�
 - Whole-page prewarm needs ~0.5–1 s on the LUT / film page; `.cube` and V-Log-base card LUTs are not prewarmed; powering off inside a preview may lose the last preview selection (normal exit saves).
 - LCD calibration is approximate; `NR 0` is experimental; use Weakest/Default sharpness for high ISO or astro.
 - Temporary stock UI: rename/remove card-root `GX80LDR.BIN`; reset defaults: `System → Reset NOVA settings` or delete `NOVA.CFG`.
-- **Rollback**: if v5.11 feels wrong follow "四、回退" in `开发资料/v5.11-发布包/安装说明.txt` — roll back to v5.10 (`NOVA13.BIN` 578,644 B / SHA-1 `b9a74a73…`; only `NOVA13.BIN` + the two checksum lists are needed, `NOVAZH2.BIN` unchanged), or to v5.09 / v5.05 (`NOVA13.BIN` 578,932 B / `ead7618f…`, 578,484 B / `9f1da39c…`; rolling back to those also needs `NOVAZH2.BIN` 271,882 B / `29384570…`); v5.11's `NOVAZH2.BIN` is the same as v5.10 (272,364 B / `20dc6173…`). This repo keeps only the current release, get older files from your own backup or the previous package. **Do not use retired v4.99 / v5.00**. Keep your `NOVA.CFG`, `LUTS/` and media.
+- **Rollback**: if v5.12 feels wrong follow "四、回退" in `开发资料/v5.12-发布包/安装说明.txt` — roll back to v5.11 (`NOVA13.BIN` 578,708 B / SHA-1 `de9d4db4…` + `NOVAZH2.BIN` 272,364 B / SHA-1 `20dc6173…` and the matching checksum lists; v5.12's `NOVAZH2.BIN` changed with the new menu label, so rolling back to v5.11/v5.10 also requires writing `NOVAZH2.BIN`) or v5.10 (`NOVA13.BIN` 578,644 B / `b9a74a73…` + the same v5.11 font pack); for v5.09 and earlier follow the install notes. This repo keeps only the current release, get older files from your own backup or the previous package. **Do not use retired v4.99 / v5.00**. Keep your `NOVA.CFG`, `LUTS/` and media.
 
 ---
 
 ## 8. Open Source Scope & Licence
 
-This repository opens the complete payload source (main `091ec97`), the Chinese installer source (integrated from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1), the one-click helper, the LUT tool, per-version research reports and checksum lists. Firmware inherits upstream [NOVA](https://github.com/frxncyyy/nova) **MIT + Commons Clause** (no sales); third-party fonts, film sources and LUTs retain their own licences.
+This repository opens the complete payload source (main `f326a59`), the Chinese installer source (integrated from [`EDTmagiclab/nova-zh-cn`](https://github.com/EDTmagiclab/nova-zh-cn) v1.1.1), the one-click helper, the LUT tool, per-version research reports and checksum lists. Firmware inherits upstream [NOVA](https://github.com/frxncyyy/nova) **MIT + Commons Clause** (no sales); third-party fonts, film sources and LUTs retain their own licences.
 
 `WiFi传图APP-影渡GX85/` is a **third-party binary APK with no App source**; its embedded LumaLink Apache-2.0 licence and Panasonic / LUMIX trademark notice are in that folder's `第三方许可/`. `一键安装/Zadig/` redistributes the GPLv3 third-party tool verbatim (see `来源与许可.txt`); `一键安装/松下官方固件/` is Panasonic's unmodified official v1.3 upgrade archive, copyright Panasonic, included only to upgrade/restore stock firmware (see `来源与校验.txt`). Decrypted Panasonic firmware images and the 1080p USB Webcam app are not included. Community firmware — flashing and card writes are at your own risk, and are unrelated to Panasonic.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GX85 / GX80 NOVA v5.11 一键刷完助手（Windows，全程离线）。
+"""GX85 / GX80 NOVA v5.12 一键刷完助手（Windows，全程离线）。
 
 一次双击走完：
   1. 校验安装器成品、Zadig、松下官方 v1.3 固件，并把官方固件备到「下载」
@@ -8,7 +8,7 @@
   3. 自动检测相机 USB 服务接口 04DA:2370；缺 WinUSB 时自动操作本地 Zadig 2.9
      （自动选中 04DA:2370、自动点 Install Driver 并确认驱动就绪），失败才退回手动
   4. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果
-  5. 安装成功后自动把本版 v5.11 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
+  5. 安装成功后自动把本版 v5.12 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
 
 Windows 装驱动必须管理员：流程开始会弹一次「用户账户控制」，点「是」后在新窗口继续。
 刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品；本助手只负责备齐文件、衔接驱动与最后写卡。
@@ -47,7 +47,7 @@ BASE = Path(__file__).resolve().parent           # 一键安装/（自包含）
 ZIP_FILE = BASE / "NOVA-Installer-1.1.1-windows-x64.zip"
 CARD_SRC = BASE / "卡内文件"
 CARD_MANIFEST = BASE / "校验" / "发布包-SHA256.txt"
-CARD_VERSION = "v5.11"
+CARD_VERSION = "v5.12"
 
 LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
 EXTRACT_ROOT = LOCAL / "NOVA-GX85-Installer"
@@ -1178,7 +1178,7 @@ def run_installer_gui() -> bool:
         return True
     if outcome == "removed":
         print("\n  [提示] 你在安装器里选择了 Remove NOVA（卸载），")
-        print("         这次不会写 v5.11 卡内文件。")
+        print("         这次不会写 v5.12 卡内文件。")
         print("         机身已按安装器提示恢复原厂固件；SD 卡请按提示处理。")
         return False
     print("  [X] 安装器没有走到最后（可能中途取消、报错或窗口被提前关闭）。")
@@ -1258,12 +1258,12 @@ def preflight() -> Optional[list]:
 
 
 def run_all() -> bool:
-    """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.11。"""
+    """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.12。"""
     _set_console_title("准备中")
-    title("GX85 / GX80 · NOVA v5.11 一键刷完")
+    title("GX85 / GX80 · NOVA v5.12 一键刷完")
     print("  全程离线，共 5 步：")
     print("    ① 检查文件   ② 准备 SD 卡   ③ 相机与驱动   ④ 刷机身   ⑤ 写卡")
-    print("  机身由上游中文安装器刷写，装完自动写入本版 v5.11 卡内 21 个文件。")
+    print("  机身由上游中文安装器刷写，装完自动写入本版 v5.12 卡内 21 个文件。")
     print("  四条红线：")
     print("    1. 电池充满；刷机中绝不断电、拔电池、关机、拔 USB 线。")
     print("    2. 相机问「是否更新固件」时，等电脑提示开始更新后再点「是」。")
@@ -1296,7 +1296,7 @@ def run_all() -> bool:
         timeout=300,
     )
     if card is None:
-        print("  [X] 没检测到 SD 卡，暂未写入 v5.11。")
+        print("  [X] 没检测到 SD 卡，暂未写入 v5.12。")
         print("      重新插卡后运行 一键开始.bat --card-only 即可补写，不用重刷机身。")
         return False
     if not write_card(card, payload):
@@ -1311,7 +1311,7 @@ def run_all() -> bool:
     print()
     print(bar)
     print(_paint("32;1", center("全部完成！")))
-    print(center("插回 SD 卡 → 相机开机，看到中文菜单和 v5.11 手感就是装好了"))
+    print(center("插回 SD 卡 → 相机开机，看到中文菜单和 v5.12 手感就是装好了"))
     print(_paint("2", center(f"总用时 {elapsed_text()}")))
     print(bar)
     _set_console_title("全部完成")
@@ -1428,7 +1428,7 @@ def menu() -> None:
 USAGE = """用法（一般直接双击 一键开始.bat 即可）：
 
   一键开始.bat              一键完整流程（推荐）：体检 → 装驱动 → 刷机身 → 写卡
-  一键开始.bat --card-only  只写 v5.11 到 SD 卡（升级 / 补写，不连相机、不需管理员）
+  一键开始.bat --card-only  只写 v5.12 到 SD 卡（升级 / 补写，不连相机、不需管理员）
   一键开始.bat --menu       高级菜单
   一键开始.bat --logs       查看日志目录
   一键开始.bat --help       显示本帮助

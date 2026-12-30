@@ -1,28 +1,44 @@
-NOVA b527 v5.11 发布包（2026-12-30）
+NOVA b527 v5.12 发布包（2026-12-30）
 =====================================
-当前版本：v5.11（GX80 / GX85 / GX7 Mark II；v1.3 only）
-上一版发布包：v5.10（已写入卡；**v5.11 已写入 G: 3F66-CBCA，尚未真机验证**。v5.09/v5.08/v5.07 已写卡；v5.06、v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 也保留作回退）。
-一句话：v5.11 修复实时预览波轮：在胶片架 / Live LUT 的紧凑实时预览中，波轮向下原本被映射成 Right（打开微调页），只有向上能切换；v5.11 把这两个列表的波轮两个方向都映射为 Down/Up（下一项/上一项），其它紧凑设置页波轮改值、物理方向键行为、首页两行提示均保持不变。固件仍以 v5.05 为基线；不改编码器/码率表、Open Gate、回放、LUT/胶片算法及字库。
+当前版本：v5.12（GX80 / GX85 / GX7 Mark II；v1.3 only）
+上一版发布包：v5.11（已写入 G: 3F66-CBCA，尚未真机验证；**v5.12 已写入 G: DD20-814C（2026-12-30 13:49–13:50，见 研究报告/v512-write-record.md），尚未真机验证**。v5.10/v5.09/v5.08/v5.07 已写卡；v5.06、v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 也保留作回退）。
+一句话：v5.12 增补 v5.11 的波轮双向切换与 v5.10 首页提示，并新增“开机强制 MP4”：启动后在拍摄界面就绪约 1 秒检查一次，若相机 Rec Format=AVCHD 就用相机自己的画质设置器切回 MP4，同时优先沿用相机记住的 MP4 画质；Video 页末尾新增开关 Force MP4 at boot（默认 On）。不改编码器/码率表、LUT/胶片算法。
 
 目录：
   卡内文件/      21 个要复制到 SD 卡根目录的文件（与 DCIM 同级；不含 NOVA.CFG、NOVA.RUN、NOVA.NEW、NOVA12.BIN）
   校验/          SHA1SUMS.TXT、SHA256SUMS.txt（卡内清单副本）+ 发布包-SHA256.txt
-  源码/          NOVA-b527-v5.11-完整源码-20261230.zip（main 091ec97 clean）
-  研究报告/      v5.11 波轮双向切换修复报告、写卡记录；v5.10 回退 v5.05 + 首页两行提示报告、写卡记录；v5.09 构建策略回归报告、写卡记录（历史，v5.10 已回退）；v5.08 预览卡顿/按键堆积根因与修复报告、写卡记录（真机仍卡顿，被 v5.09 取代）；v5.07 红线修正报告、写卡记录；v5.06 内存换性能报告（未写卡、已被取代）；v5.05 胶囊渐显/渐隐与红色提示修复报告、独立审查报告、写卡记录；v5.04 六部门审计与修复报告、胶囊评估；v5.03 Open Gate/隐藏画质/码率/写卡报告，以及 v5.02 及历史报告
-  预览/          v5.10 主页面 Live LUT 两行提示（中文/英文）截图，以及 v5.02/v4.99 及历史截图
+  源码/          NOVA-b527-v5.12-完整源码-20261230.zip（main f326a59 clean）
+  研究报告/      v5.12 开机强制 MP4 报告、写卡记录；v5.11 波轮双向切换修复报告、写卡记录；v5.10 回退 v5.05 + 首页两行提示报告、写卡记录；v5.09 构建策略回归报告、写卡记录（历史，v5.10 已回退）；v5.08 预览卡顿/按键堆积根因与修复报告、写卡记录（真机仍卡顿，被 v5.09 取代）；v5.07 红线修正报告、写卡记录；v5.06 内存换性能报告（未写卡、已被取代）；v5.05 胶囊渐显/渐隐与红色提示修复报告、独立审查报告、写卡记录；v5.04 六部门审计与修复报告、胶囊评估；v5.03 Open Gate/隐藏画质/码率/写卡报告，以及 v5.02 及历史报告
+  预览/          v5.12 Video > Force MP4 at boot（中文/英文）截图；v5.10 主页面 Live LUT 两行提示（中文/英文）截图，以及 v5.02/v4.99 及历史截图
   发布说明.txt
   安装说明.txt
   README.txt     本文件
 
 快速升级：
-  - 从 v5.10 升级：覆盖 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2、LUT/NOVALUTS 不变；v5.10 是当前卡上版本）。
-  - 从 v5.09 升级（上一版）：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 因新增提示汉字/翻译而改变；LUT/NOVALUTS 不变）。
-  - 从 v5.05–v5.08 升级：同样覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；NOVA13 回到 v5.05 代码基线，NOVAZH2 需新提示字库。
-  - 从 v5.04 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；卡内文件不全时把 卡内文件/ 全部 21 个文件复制到卡根覆盖同名。
+  - 从 v5.11 升级：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 新增一条中文菜单标签，必须一起更新；LUT/NOVALUTS 不变；v5.11 是上一版）。
+  - 从 v5.10 升级：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVA13 同时含 v5.11 波轮修复与 v5.12 开机 MP4；NOVAZH2 为 v5.12 字库）。
+  - 从 v5.09 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；NOVA13 以 v5.05 为基线并含 v5.10 首页提示、v5.11 波轮修复与 v5.12 开机 MP4；卡内文件不全时把 卡内文件/ 全部 21 个文件复制到卡根覆盖同名。
   - 本包不含 NOVA.CFG（保留你自己的设置）、NOVA.RUN、NOVA.NEW 和 NOVA12.BIN。
   - 升级前请先备份卡根原有 NOVA13.BIN、NOVAZH2.BIN 与两份清单。
 
-v5.11 重点：
+v5.12 重点：
+  - NOVA13.BIN 579,916 B
+    SHA1   0afd44c04bf20d0c70543c31df5d5a31ddfc4033
+    SHA256 6fb791573acf4521095573602b0f7b69aa806813e6cc7b4e2d0cdc816748813e
+  - NOVAZH2.BIN 272,386 B（v5.11 272,364；新增一条中文菜单标签，无新汉字）
+    SHA1   b4b8bb7aacc1759c608e2901b219d6241ff1cc45
+    SHA256 9968af0cdebf2fd29dcc5e32b0e3070f8d88aded69665f4c834dfbfcbf566078
+  - 范围：相对 v5.11（main 091ec97）1 个提交 f326a59（最终 main f326a59 clean），改 src/feat.c、src/feat.h、src/pages.c、cn/lang/zh.txt、cn/src/cn.c（+99/−4）。
+  - 新功能：开机后在拍摄界面就绪约 1 秒检查一次；若相机 Rec Format=AVCHD（S+0x15c=0），通过相机自己的画质设置器 0x36c134（v1.3 重写为 0x36c214）设置一个原厂 MP4 qid。设置器由 qid 推导 Rec Format 并执行相机应用链，不直接改 S+0x15c。只处理格式 0（AVCHD）；已是 MP4 或为其他相机模式（1/6/7）时不改。
+  - 画质与保护：优先沿用相机保存的 MP4 qid（S+0x1db，需在原厂 MP4 列表 0x1d2100c 中），否则用 0x25（4K 30p），再否则列表首项。NOVA 菜单打开、录制中不做；最多 3 次、每次间隔 2 秒。若启动时推迟了 Open Gate / 4K 24p / Hidden quality，等 MP4 生效后再按原逻辑恢复；失败时走旧逻辑。
+  - 开关：Video 页末尾新增 Force MP4 at boot（中文“开机强制 MP4”），默认 On；NOVA.CFG 新键 mp4boot（缺省/非法按 1）。设为 Off 即保留相机自己的 Rec Format。相机内手动选 AVCHD 后本次开机不会回改，下次开机若开关仍 On 才会再次强制。
+  - 验证：clean main f326a59 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 17/17（work/v512-anim-test，新增 test_boot_forces_mp4）；host 回归 22/22×2 PASS（work/v512-host-regression/REPORT.md）；Video 页新增一行使 t2 基线仅右侧页数/滚动条区域变化 264 px，已更新 v5.12 baseline；其余 t1/t3/t4 不变；未真机。
+  - 内存账：NOVA13 578,708 → 579,916 B（+1,208）；CN_POOLB 15,872 → 14,528 B（−1,344）；_end 0x901dc4；free 35,324 → 35,388 B（+64）；gcap 8,512 B（≥8,192，余量 320 B）；far_free 960 B；NOVAZH2 272,364 → 272,386 B（796→797 strings，608 chars 不变）。
+  - 真机：**v5.12 已写入 G: DD20-814C（2026-12-30 13:49–13:50；见 研究报告/v512-write-record.md），尚未真机验证**。写前卡上为 v5.11；写前根 25 文件完整备份至 `work/v512-card-write-G-DD20814C/backup-before/`；写后根 25 文件、21 个非目标根文件逐字节未变、清单 10/10、无临时文件。上一版 v5.11 已写入 G: 3F66-CBCA（2026-12-30 13:10–13:11，见 研究报告/v511-write-record.md），尚未真机。
+  - 风险/回退：强制只针对 AVCHD，且只在开机时做一次；若相机拒绝设置器，重试 3 次后放弃（按旧逻辑处理）。相机 Rec Format 与 Rec Quality 绑定，从 AVCHD 切到 MP4 时会采用上述 MP4 画质；手动改回 AVCHD 本次开机不再回改。回退 v5.11：NOVA13 578,708 B / de9d4db4… + NOVAZH2 272,364 B / 20dc6173… 及对应清单。
+  - 报告：v512-boot-mp4.md、v512-write-record.md；v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+
+v5.11（上一版，已写卡）重点：
   - NOVA13.BIN 578,708 B
     SHA1   de9d4db42a2109c10171ee80ea3aab12dd0fb0b4
     SHA256 a27da4683f3fca22d517e0d79f536f01360874a2b02c04873af6f420f082e80a
@@ -38,7 +54,7 @@ v5.11 重点：
   - 风险/回退：仅改变波轮在紧凑胶片/LUT 预览的映射；物理左右键与其它页面不变。回退 v5.10：NOVA13 578,644 B / b9a74a73…（或写前备份 `work/v510-card-write-G-3F66CBCA/backup-before/`）。
   - 报告：v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
 
-v5.10（上一版，已写卡）重点：
+v5.10（更早版本，已写卡）重点：
   - NOVA13.BIN 578,644 B
     SHA1   b9a74a738e40eebbad36ac97d22040d7e93fc783
     SHA256 1e57d2886f2465f4920418825d1dd0282bb453aedb8335af31dd815579e0e57a
