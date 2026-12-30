@@ -743,6 +743,12 @@ _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(winty
 _user32.GetWindowThreadProcessId.restype = wintypes.DWORD
 _user32.EnumWindows.argtypes = [_WNDENUMPROC, wintypes.LPARAM]
 _user32.EnumWindows.restype = wintypes.BOOL
+_user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+_user32.ShowWindow.restype = wintypes.BOOL
+_user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+_user32.SetForegroundWindow.restype = wintypes.BOOL
+_user32.IsWindow.argtypes = [wintypes.HWND]
+_user32.IsWindow.restype = wintypes.BOOL
 
 _WM_COMMAND = 0x0111
 _WM_CLOSE = 0x0010
@@ -755,6 +761,9 @@ _CB_GETLBTEXT = 0x0148
 _CB_SETCURSEL = 0x014E
 _CBN_SELCHANGE = 1
 _BN_CLICKED = 0
+_SW_HIDE = 0
+_SW_SHOW = 5
+_ZADIG_LIVE = {"proc": None, "main": 0}   # 自动失败后保留给手动兜底的同一个 Zadig 窗口
 
 
 def is_admin() -> bool:
@@ -843,8 +852,16 @@ def _combo_text(combo, index: int) -> str:
     return buf.value.strip()
 
 
+def _hide_window(hwnd) -> None:
+    try:
+        _user32.ShowWindow(hwnd, _SW_HIDE)
+    except Exception:
+        pass
+
+
 def _dismiss_zadig_dialog(hwnd) -> None:
-    """点掉 Zadig 的模态提示框：优先点 No/Close，绝不点 Yes。"""
+    """点掉 Zadig 的模态提示框：先隐藏避免闪屏，优先点 No/Close，绝不点 Yes。"""
+    _hide_window(hwnd)
     for cid in (7, 2, 1):   # IDNO(Close/No) → IDCANCEL → IDOK
         btn = _user32.GetDlgItem(hwnd, cid)
         if btn:
@@ -907,6 +924,7 @@ def _zadig_wait_main(proc, timeout: float) -> tuple:
             c = _user32.GetDlgItem(h, _ZID_COMBO)
             if c and _class_of(h) == "#32770":
                 main, combo = h, c
+                _hide_window(h)     # 自动阶段在后台跑，不让窗口闪到屏幕上
                 break
             if _class_of(h) == "#32770":
                 _dismiss_zadig_dialog(h)
@@ -968,7 +986,7 @@ def _zadig_install_candidate(proc, main, combo, idx: int) -> tuple:
                     saw_success = True
                 elif "fail" in low or "cancel" in low or "error" in low:
                     failed = True
-            _dismiss_zadig_dialog(h)
+            _dismiss_zadig_dialog(h)   # 内部会先隐藏再点 Close
         if failed:
             break
         now = time.time()
@@ -1014,34 +1032,45 @@ def _stop_zadig(proc) -> None:
 
 
 def auto_install_driver() -> bool:
-    """自动操作本地 Zadig 2.9：选 04DA:2370 → Install Driver → 确认 WinUSB 已就绪。"""
+    """自动操作本地 Zadig 2.9：选 04DA:2370 → Install Driver → 确认 WinUSB 已就绪。
+
+    整个自动阶段窗口都隐藏，不会在屏幕上反复弹；失败重试也在同一个窗口里完成。
+    如果最终没成功但窗口仍然可用，就把这个窗口留给手动兜底（不关掉重开）。
+    """
     if not is_admin():
         return False
+    _close_other_zadig()
     try:
-        _close_other_zadig()
         _prepare_zadig_work()
         t0 = time.time()
         proc = subprocess.Popen([str(ZADIG_EXE)], cwd=str(ZADIG_WORK))
     except Exception as e:
         print(f"  [X] 启动本地 Zadig 失败：{e}")
         return False
+    handover = False
     try:
         main, combo = _zadig_wait_main(proc, 20)
         if not main or not combo:
             print("  [X] Zadig 窗口或设备列表没有正常出现。")
             return False
-        tried = set()
-        for _round in range(6):
+        tried = {}
+        found_camera = False
+        for _round in range(8):
             for h in _zadig_windows(proc.pid):
                 if h != main and _class_of(h) == "#32770":
                     _dismiss_zadig_dialog(h)
             matches = _zadig_find_camera(main, combo)
-            nxt = next((i for i in matches if i not in tried), None)
+            if matches:
+                found_camera = True
+            nxt = next((i for i in matches if tried.get(i, 0) < 2), None)
             if nxt is None:
                 if not tried:
                     print("  [X] Zadig 列表里没找到 USB ID 为 04DA 2370 的设备。")
                 break
-            tried.add(nxt)
+            tried[nxt] = tried.get(nxt, 0) + 1
+            if tried[nxt] > 1:
+                print("  没成功，1.5 秒后在同一个 Zadig 窗口里重试一次...")
+                time.sleep(1.5)
             print(f"  已自动选中 04DA:2370（列表第 {nxt + 1} 项），正在点 Install Driver ...")
             result, notes = _zadig_install_candidate(proc, main, combo, nxt)
             for note in notes:
@@ -1052,20 +1081,40 @@ def auto_install_driver() -> bool:
             if time.time() - t0 > 150:
                 break
         print("  [X] 自动安装 WinUSB 没有成功。")
+        if found_camera and proc.poll() is None and _user32.IsWindow(main):
+            _ZADIG_LIVE["proc"] = proc
+            _ZADIG_LIVE["main"] = main
+            handover = True
+            print("  已保留当前 Zadig 窗口，直接交给你手动完成（不会关掉重开）。")
         return False
     except Exception as e:
         print(f"  [X] 自动装驱动出错：{e}")
         return False
     finally:
-        _stop_zadig(proc)
+        if not handover:
+            _stop_zadig(proc)
 
 
 def _open_zadig_manual() -> bool:
-    """手动兜底：打开 Zadig 界面（已预置列出全部设备、默认 WinUSB）。"""
+    """手动兜底：打开 Zadig 界面（已预置列出全部设备、默认 WinUSB）。
+
+    自动阶段若已留下可用窗口，就直接把同一个窗口显示出来，不再启动新进程、不反复弹窗。
+    """
+    live_proc = _ZADIG_LIVE.get("proc")
+    live_main = _ZADIG_LIVE.get("main") or 0
+    if live_proc is not None and live_proc.poll() is None and live_main and _user32.IsWindow(live_main):
+        _user32.ShowWindow(live_main, _SW_SHOW)
+        try:
+            _user32.SetForegroundWindow(live_main)
+        except Exception:
+            pass
+        return True
     try:
         _prepare_zadig_work()
         if is_admin():
-            subprocess.Popen([str(ZADIG_EXE)], cwd=str(ZADIG_WORK))
+            proc = subprocess.Popen([str(ZADIG_EXE)], cwd=str(ZADIG_WORK))
+            _ZADIG_LIVE["proc"] = proc
+            _ZADIG_LIVE["main"] = 0
         else:
             os.startfile(str(ZADIG_EXE))   # 非管理员时交给系统弹 UAC
         return True
@@ -1077,8 +1126,10 @@ def _open_zadig_manual() -> bool:
 def ensure_driver() -> bool:
     """自动轮询 USB 服务接口；缺驱动时用本地 Zadig 自动装 WinUSB，失败才退回手动。"""
     section(3, "相机连接与 WinUSB 驱动")
-    auto_tried = False
-    manual_shown = False
+    _ZADIG_LIVE["proc"] = None
+    _ZADIG_LIVE["main"] = 0
+    auto_tried = False        # 自动装驱动只尝试一轮（重试在同一窗口内完成）
+    manual_shown = False      # 手动兜底窗口只打开一次，不随设备重枚举反复弹
     last_state = None
     t_state = time.time()
     t_wait = t_state
@@ -1087,6 +1138,11 @@ def ensure_driver() -> bool:
         state, _rows = usb_status()
         now = time.time()
         if state == "ready":
+            live_proc = _ZADIG_LIVE.get("proc")
+            if live_proc is not None and live_proc.poll() is None:
+                _stop_zadig(live_proc)    # 驱动已就绪，收起助手自己开的 Zadig 窗口
+                _ZADIG_LIVE["proc"] = None
+                _ZADIG_LIVE["main"] = 0
             print("  [OK] 相机服务接口 04DA:2370 已就绪，WinUSB 驱动正常。")
             return True
         if state != last_state:
@@ -1094,16 +1150,12 @@ def ensure_driver() -> bool:
             t_state = now
             next_note = now + 30
             if state == "absent":
-                auto_tried = False
-                manual_shown = False
                 print("  [!] 还没检测到相机服务接口。请现在这样开机：")
                 print("      转盘拨到 P → 关机 → 按住【回放 + AF/AE LOCK + 右方向键】开机")
                 print("      （若无效可试【回放 + AF/AE LOCK + WB】；已解锁则正常开机）")
                 print("      → 用原装数据线直插电脑（不要经过 Hub）。")
                 print("      助手每 2 秒自动检测，不用按键；连上后下一步会引导一次性解锁工程模式。")
             elif state == "other":
-                auto_tried = False
-                manual_shown = False
                 print("  [!] 检测到松下相机 USB，但不是服务接口：通常是没有按三键组合开机。")
                 print("      请关机后按住【回放 + AF/AE LOCK + 右方向键】开机（或【回放 + AF/AE LOCK + WB】）；助手会自动重试。")
             elif state == "unknown":
@@ -1115,29 +1167,22 @@ def ensure_driver() -> bool:
                     t_state = now
                     next_note = now + 30
                     if is_admin():
-                        ok = False
-                        for attempt in (1, 2):
-                            if attempt == 1:
-                                print("  正在自动装驱动：本地 Zadig 自动选 04DA:2370 并点 Install Driver，")
-                                print("  你不用操作，稍等几十秒...")
-                            else:
-                                print("  自动装驱动没成功，1 秒后自动重试一次...")
-                                time.sleep(1.5)
-                            if auto_install_driver():
-                                ok = True
-                                break
-                        if ok:
+                        print("  正在自动装驱动：本地 Zadig 会在后台完成选设备与点 Install Driver，")
+                        print("  窗口不会弹到屏幕上，你不用操作，稍等几十秒...")
+                        if auto_install_driver():
                             continue    # 回到循环顶部确认 ready
-                        print("  [!] 自动装驱动两次都没成功，改为手动兜底。")
+                        print("  [!] 自动装驱动没有成功。")
                     else:
                         print("  [!] 当前不是管理员，无法自动装驱动；请在 Zadig 里手动点。")
                 if not manual_shown:
                     manual_shown = True
                     if _open_zadig_manual():
-                        print("      已打开本地 Zadig（List All Devices 已设好、默认驱动 WinUSB），请：")
+                        print("      已在 Zadig 里准备好（List All Devices 已设好、默认驱动 WinUSB），请：")
                         print("        1) 下拉框选 USB ID 为 04DA 2370 的设备（可能叫 Lumix / GX80）")
                         print("        2) 点 Install Driver，等它完成")
                         print("      装好后不用回黑窗口按键，助手会自动检测到并继续。")
+                else:
+                    print("      请继续在已打开的 Zadig 窗口里完成安装；助手不会重复弹窗，会自动检测。")
         if now >= next_note:
             next_note = now + 30
             waited = int(now - t_wait)
