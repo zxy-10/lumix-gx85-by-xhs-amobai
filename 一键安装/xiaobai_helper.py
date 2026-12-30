@@ -9,7 +9,8 @@
      （自动选中 04DA:2370、自动点 Install Driver 并确认驱动就绪），失败才退回手动
   4. 解锁工程模式（区域解锁）：只读调用安装器引擎 check 判断解锁状态，未解锁则一步步引导
      在相机上完成；解锁是一次性的，也是刷入固件的前提，未解锁不放行到刷机
-  5. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果
+  5. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果；
+     若只读检查发现机身已经是项目固件，则跳过安装器直接写卡（要重刷/卸载可输入 I 打开安装器）
   6. 安装成功后自动把本版 v5.13 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
 
 Windows 装驱动必须管理员：流程开始会弹一次「用户账户控制」，点「是」后在新窗口继续。
@@ -1270,14 +1271,17 @@ def ensure_driver() -> bool:
 # --------------------------------------------------------------------------- 解锁工程模式（区域解锁）
 
 
-def engine_check_region(timeout: int = 60) -> tuple:
-    """只读调用上游安装器引擎的 check，判断区域视频限制是否已解除。
+def engine_camera_status(timeout: int = 60) -> dict:
+    """只读调用上游安装器引擎的 check，解析机身状态（固件 / 区域解锁 / SD loader 测试）。
 
-    返回 (state, raw)：unlocked（已解锁）/ locked（仍受限）/ unknown（读不到）/ timeout / error。
+    返回 dict：firmware（installed / stock / other / None）、region（unlocked / locked / None）、
+    loader（passed / failed / None）、raw（引擎输出）、error（None / timeout / 错误说明）。
     """
+    st = {"firmware": None, "region": None, "loader": None, "raw": "", "error": None}
     engine_dir = EXTRACT_DIR / "engine"
     if not BUNDLED_PY.is_file():
-        return "error", "缺少安装器引擎"
+        st["error"] = "缺少安装器引擎"
+        return st
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
@@ -1289,19 +1293,47 @@ def engine_check_region(timeout: int = 60) -> tuple:
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except subprocess.TimeoutExpired:
-        return "timeout", ""
+        st["error"] = "timeout"
+        return st
     except Exception as e:
-        return "error", str(e)
+        st["error"] = str(e)
+        return st
     out = (r.stdout or "") + "\n" + (r.stderr or "")
+    st["raw"] = out
+    if "firmware: project firmware installed" in out:
+        st["firmware"] = "installed"
+    elif "firmware: Panasonic firmware" in out:
+        st["firmware"] = "stock"
+    elif "firmware:" in out:
+        st["firmware"] = "other"
     if "regional video restrictions: none" in out:
-        return "unlocked", out
-    if "regional video restrictions: active" in out:
-        return "locked", out
-    if "initial-settings state 0 " in out:
-        return "unlocked", out
-    if "initial-settings state 1 " in out or "initial-settings state 2 " in out:
-        return "locked", out
-    return "unknown", out
+        st["region"] = "unlocked"
+    elif "regional video restrictions: active" in out:
+        st["region"] = "locked"
+    elif "initial-settings state 0 " in out:
+        st["region"] = "unlocked"
+    elif "initial-settings state 1 " in out or "initial-settings state 2 " in out:
+        st["region"] = "locked"
+    if "SD loader test: passed" in out:
+        st["loader"] = "passed"
+    elif "SD loader test: FAILED" in out:
+        st["loader"] = "failed"
+    return st
+
+
+def engine_check_region(timeout: int = 60) -> tuple:
+    """只读调用上游安装器引擎的 check，判断区域视频限制是否已解除。
+
+    返回 (state, raw)：unlocked（已解锁）/ locked（仍受限）/ unknown（读不到）/ timeout / error。
+    """
+    st = engine_camera_status(timeout)
+    if st["error"] == "timeout":
+        return "timeout", ""
+    if st["error"]:
+        return "error", st["error"]
+    if st["region"]:
+        return st["region"], st["raw"]
+    return "unknown", st["raw"]
 
 
 def _print_unlock_steps() -> None:
@@ -1415,6 +1447,49 @@ def install_outcome(t0: datetime) -> tuple:
     return "failed", None
 
 
+def _print_cold_start_banner() -> None:
+    """安装器进入「最后一次重启」界面时，在助手窗口里给出明确的冷启动操作清单。"""
+    bar = _paint("33;1", "!" * WIDTH)
+    print()
+    print(bar)
+    print(_paint("33;1", "  安装器已到「最后一次重启」—— 现在按顺序做，别急着点继续！"))
+    print("    1. 拔掉相机 USB 线（安装器窗口先别关）")
+    print("    2. 把 SD 卡从电脑读卡器取出，插回相机")
+    print("    3. 相机开机，等 5～10 秒正常进入拍摄画面")
+    print("    4. 用 USB 线把相机接回电脑，等 2～3 秒")
+    print("    5. 回到安装器窗口，点「继续 / OK」")
+    print(_paint("33", "  说明：安装器刚往卡里写了 24 字节测试文件，相机必须重新上电读一次；"))
+    print(_paint("33", "        卡刚就绪 2 秒内就点继续，相机会读不到新文件，测试仍会 FAILED。"))
+    print(bar)
+    sys.stdout.flush()
+
+
+def _watch_installer_log(log_path: Optional[Path], offset: int, seen: set) -> int:
+    """边运行边看安装器日志：到「最后一次重启」界面时在助手窗口打印冷启动清单。"""
+    if log_path is None or not log_path.is_file():
+        return offset
+    try:
+        size = log_path.stat().st_size
+        if size <= offset:
+            return offset
+        with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+            f.seek(offset)
+            chunk = f.read()
+            offset = f.tell()
+    except OSError:
+        return offset
+    for ln in chunk.splitlines():
+        if "最后一次重启" in ln:
+            if "cold-start" not in seen:
+                seen.add("cold-start")
+                _print_cold_start_banner()
+        elif "loader-test" in ln and "loader-test" not in seen:
+            seen.add("loader-test")
+            print("  [提示] 本次安装器只做 SD 加载器测试：会重写 GX80LDR.BIN 测试文件，")
+            print("         接着出现「最后一次重启」时，按助手提示做一次冷启动即可。", flush=True)
+    return offset
+
+
 def run_installer_gui() -> bool:
     section(5, "启动上游中文安装器（刷机身）")
     if not extraction_ok():
@@ -1425,15 +1500,23 @@ def run_installer_gui() -> bool:
     print("  Connect → Back up → Update 1 → Update 2 → Finish")
     print("  看到 All done 后关闭安装器窗口；助手会自动核对结果并继续，")
     print("  不用在本窗口按任何键。")
-    print("  两点注意：① 选 SD 卡时选相机里那张（看容量/卷标）；")
-    print("            ② 安装器说卡已就绪/已弹出后，等 2～3 秒再拔卡（刚写完就拔可能没落盘）。")
+    print("  三点注意：① 选 SD 卡时选相机里那张（看容量/卷标）；")
+    print("            ② 安装器说卡已就绪/已弹出后，等 2～3 秒再拔卡（刚写完就拔可能没落盘）；")
+    print("            ③ 出现「最后一次重启」界面时：先拔 USB → 卡插回相机 → 相机开机等 5～10 秒")
+    print("               → 再接 USB → 最后才点安装器的继续（点太快相机会读不到测试文件）。")
     t0 = datetime.now()
     try:
         proc = subprocess.Popen([str(EXE)], cwd=str(EXTRACT_DIR))
     except Exception as e:
         print(f"  [X] 启动安装器失败：{e}")
         return False
+    log_path = None
+    log_offset = 0
+    seen: set = set()
     while proc.poll() is None:
+        if log_path is None:
+            log_path = latest_engine_log_since(t0)
+        log_offset = _watch_installer_log(log_path, log_offset, seen)
         time.sleep(0.5)
     print("  安装器窗口已关闭，正在核对安装结果...")
     outcome, _src = install_outcome(t0)
@@ -1447,8 +1530,11 @@ def run_installer_gui() -> bool:
         return False
     print("  [X] 安装器没有走到最后（可能中途取消、报错或窗口被提前关闭）。")
     print("      为安全起见，这次不会写 SD 卡。")
-    print("      若安装器报 SD loader test FAILED / final check failed：多半是拔卡太快写入没落盘，")
-    print("      或选的不是相机里那张卡；把相机里那张卡插回读卡器、等 2～3 秒再拔，重新双击 一键开始.bat。")
+    print("      若安装器报 SD loader test FAILED / final check failed：")
+    print("        · 多半是「最后一次重启」时没做冷启动（拔 USB → 卡插回相机 → 开机等 5～10 秒")
+    print("          → 再接 USB → 最后才点继续），或卡刚就绪 2 秒内就拔卡写入没落盘；")
+    print("        · 机身若已刷好（NOVA 装过），不用再跑安装器：重新双击 一键开始.bat，")
+    print("          助手会检测到机身已刷好并跳过安装器，直接写卡。")
     print("      按安装器里的提示处理后重新双击 一键开始.bat 即可；")
     print("      已刷好的部分不会重复刷，安装器会自动接着做。")
     log = latest_engine_log_since(t0)
@@ -1548,6 +1634,7 @@ def run_all() -> bool:
     print("    ① 检查文件  ② 准备 SD 卡  ③ 相机与驱动  ④ 解锁工程模式  ⑤ 刷机身  ⑥ 写卡")
     print("  解锁工程模式（区域解锁）是刷机前提，只做一次；机身由上游中文安装器刷写，")
     print("  装完自动写入本版 v5.13 卡内 21 个文件。")
+    print("  机身如果已经刷过 NOVA：助手会检测到并跳过 ⑤ 刷机身，直接写卡（要重刷/卸载可输入 I）。")
     print("  四条红线：")
     print("    1. 电池充满；刷机中绝不断电、拔电池、关机、拔 USB 线。")
     print("    2. 相机问「是否更新固件」时，等电脑提示开始更新后再点「是」。")
@@ -1576,15 +1663,36 @@ def run_all() -> bool:
         print("      解锁完成后重新双击 一键开始.bat 即可继续，已解锁的相机会直接跳过这一步。")
         return False
 
-    if not run_installer_gui():
-        return False
+    skipped_installer = False
+    cam = engine_camera_status()
+    if cam["firmware"] == "installed":
+        section(5, "刷机身（检查：机身已刷好，跳过安装器）")
+        print("  [OK] 相机机身已经是项目固件（NOVA 已刷入），不需要再运行安装器。")
+        if cam["loader"] == "failed":
+            print("  [提示] 此时安装器会显示 SD loader test: FAILED —— 这是假警报：")
+            print("         卡根放的是 NOVA 正式引导文件 GX80LDR.BIN（2040 字节），不是")
+            print("         安装器要的 24 字节测试探针；机身和 SD 加载钩子其实都正常。")
+        print("  本次跳过安装器，直接进入第 ⑥ 步把卡上的 NOVA 文件写齐。")
+        ans = ask("  直接回车 = 跳过安装器写卡；输入 I 回车 = 重新打开安装器（重刷机身 / 卸载 NOVA）：")
+        if ans.strip().upper() == "I":
+            if not run_installer_gui():
+                return False
+        else:
+            skipped_installer = True
+    else:
+        if not run_installer_gui():
+            return False
 
     section(6, f"写入 {CARD_VERSION} 卡内文件")
-    card = wait_for_card(
-        "安装器最后一步会自动把 SD 卡安全弹出。\n  "
-        "请把 SD 卡从电脑拔出，等 2 秒再插回读卡器（如果盘符还在就不用动）。",
-        timeout=300,
-    )
+    if skipped_installer:
+        if not (Path(card["drive"]) / "DCIM").is_dir():
+            card = wait_for_card("请把 SD 卡插回电脑读卡器。", timeout=180)
+    else:
+        card = wait_for_card(
+            "安装器最后一步会自动把 SD 卡安全弹出。\n  "
+            "请把 SD 卡从电脑拔出，等 2 秒再插回读卡器（如果盘符还在就不用动）。",
+            timeout=300,
+        )
     if card is None:
         print("  [X] 没检测到 SD 卡，暂未写入 v5.13。")
         print("      重新插卡后运行 一键开始.bat --card-only 即可补写，不用重刷机身。")
@@ -1742,7 +1850,9 @@ USAGE = """用法（一般直接双击 一键开始.bat 即可）：
   一键开始.bat --logs       查看日志目录
   一键开始.bat --help       显示本帮助
 
-流程共 6 步、全程离线；解锁工程模式是刷机前提，只做一次；中途出错或取消不会写卡，重新双击即可接着做。"""
+流程共 6 步、全程离线；解锁工程模式是刷机前提，只做一次；机身已刷好 NOVA 时自动跳过刷机身、直接写卡
+（要重刷/卸载在提示处输入 I 打开安装器）；安装器到「最后一次重启」时按助手提示做一次冷启动。
+中途出错或取消不会写卡，重新双击即可接着做。"""
 
 
 def main() -> None:
