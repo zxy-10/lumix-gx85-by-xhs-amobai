@@ -7,8 +7,10 @@
   2. 等 SD 卡就绪
   3. 自动检测相机 USB 服务接口 04DA:2370；缺 WinUSB 时自动操作本地 Zadig 2.9
      （自动选中 04DA:2370、自动点 Install Driver 并确认驱动就绪），失败才退回手动
-  4. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果
-  5. 安装成功后自动把本版 v5.13 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
+  4. 解锁工程模式（区域解锁）：只读调用安装器引擎 check 判断解锁状态，未解锁则一步步引导
+     在相机上完成；解锁是一次性的，也是刷入固件的前提，未解锁不放行到刷机
+  5. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果
+  6. 安装成功后自动把本版 v5.13 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
 
 Windows 装驱动必须管理员：流程开始会弹一次「用户账户控制」，点「是」后在新窗口继续。
 刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品；本助手只负责备齐文件、衔接驱动与最后写卡。
@@ -84,7 +86,7 @@ HELPER_LOG_PATH: Optional[Path] = None
 
 
 WIDTH = 72
-STEP_TOTAL = 5
+STEP_TOTAL = 6
 _START = time.time()
 _VT_OK = False
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -1059,14 +1061,14 @@ def ensure_driver() -> bool:
                 manual_shown = False
                 print("  [!] 还没检测到相机服务接口。请现在这样开机：")
                 print("      转盘拨到 P → 关机 → 按住【回放 + AF/AE LOCK + 右方向键】开机")
-                print("      （已区域解锁则正常开机）")
+                print("      （若无效可试【回放 + AF/AE LOCK + WB】；已解锁则正常开机）")
                 print("      → 用原装数据线直插电脑（不要经过 Hub）。")
-                print("      助手每 2 秒自动检测，不用按键。")
+                print("      助手每 2 秒自动检测，不用按键；连上后下一步会引导一次性解锁工程模式。")
             elif state == "other":
                 auto_tried = False
                 manual_shown = False
                 print("  [!] 检测到松下相机 USB，但不是服务接口：通常是没有按三键组合开机。")
-                print("      请关机后按住【回放 + AF/AE LOCK + 右方向键】开机；助手会自动重试。")
+                print("      请关机后按住【回放 + AF/AE LOCK + 右方向键】开机（或【回放 + AF/AE LOCK + WB】）；助手会自动重试。")
             elif state == "unknown":
                 print("  [!] 暂时读不到 USB 状态，助手会继续重试；也可看指南第 4 步手动开 Zadig。")
             elif state == "present":
@@ -1094,7 +1096,7 @@ def ensure_driver() -> bool:
             next_note = now + 30
             waited = int(now - t_wait)
             if state == "absent":
-                print(f"  ... 仍在等相机（已等 {waited} 秒）：请按三键组合开机，USB 直插电脑。")
+                print(f"  ... 仍在等相机（已等 {waited} 秒）：请按三键组合开机（回放 + AF/AE LOCK + 右方向键/WB），USB 直插电脑。")
             elif state == "present":
                 print(f"  ... 仍在等 WinUSB 驱动就绪（已等 {waited} 秒）...")
             elif state == "other":
@@ -1109,6 +1111,111 @@ def ensure_driver() -> bool:
             t_state = time.time()
             last_state = None
         time.sleep(1.2)
+
+
+# --------------------------------------------------------------------------- 解锁工程模式（区域解锁）
+
+
+def engine_check_region(timeout: int = 60) -> tuple:
+    """只读调用上游安装器引擎的 check，判断区域视频限制是否已解除。
+
+    返回 (state, raw)：unlocked（已解锁）/ locked（仍受限）/ unknown（读不到）/ timeout / error。
+    """
+    engine_dir = EXTRACT_DIR / "engine"
+    if not BUNDLED_PY.is_file():
+        return "error", "缺少安装器引擎"
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    try:
+        r = subprocess.run(
+            [str(BUNDLED_PY), "-m", "gx80inst", "--lang", "en", "check"],
+            cwd=str(engine_dir), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=timeout, env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired:
+        return "timeout", ""
+    except Exception as e:
+        return "error", str(e)
+    out = (r.stdout or "") + "\n" + (r.stderr or "")
+    if "regional video restrictions: none" in out:
+        return "unlocked", out
+    if "regional video restrictions: active" in out:
+        return "locked", out
+    if "initial-settings state 0 " in out:
+        return "unlocked", out
+    if "initial-settings state 1 " in out or "initial-settings state 2 " in out:
+        return "locked", out
+    return "unknown", out
+
+
+def _print_unlock_steps() -> None:
+    print("  【工程模式解锁步骤（一次性，只做一次）】")
+    print("    1. 相机先关机，模式转盘拨到 P 档。")
+    print("    2. 保持关机，同时按住【AF/AE LOCK】+【回放】+【WB】三个键，")
+    print("       然后拨动开机开关开机；屏幕亮起后松开所有按键。")
+    print("    3. 按一下【回放】键。")
+    print("    4. 同时按住【AF/AE LOCK】+【ISO】约 1～2 秒后松开。")
+    print("    5. 拨动开关关机：屏幕出现黄色感叹号「!」就是解锁成功。")
+    print("    6. 正常开机（不要按任何组合键），USB 线直插电脑。")
+    print("  【说明】")
+    print("    - 第 2 步若进不去服务界面，可改按【回放 + AF/AE LOCK + 右方向键】开机，其余步骤相同。")
+    print("    - 解锁后关机闪黄色「!」、Setup 菜单多出 ROM BACKUP 都是正常现象；")
+    print("      不要按 Fn1 + Fn2 开机，也不要在 ROM BACKUP 里执行任何写入项。")
+    print("    - 解锁只解除区域/帧率限制，不刷固件；以后升级、重装都不需要再做。")
+
+
+def ensure_region_unlocked() -> bool:
+    """刷机前提：确认相机已解锁工程模式（区域视频限制已解除），未解锁则引导完成。"""
+    section(4, "解锁工程模式（刷机前提，一次性）")
+    print("  刷机前必须先解除区域限制：解锁后正常开机 USB 服务接口一直可用，")
+    print("  PAL 机身也能用 4K 30p / 1080p 60p；这一步只读检测，不会改相机任何数据。")
+    state, _raw = engine_check_region()
+    if state not in ("unlocked", "locked"):
+        for _ in range(3):
+            time.sleep(2)
+            state, _raw = engine_check_region()
+            if state in ("unlocked", "locked"):
+                break
+    if state == "unlocked":
+        print("  [OK] 工程模式已解锁：区域视频限制已解除（以后无需再操作）。")
+        return True
+    if state not in ("locked",):
+        print("  [!] 暂时读不到相机的解锁状态（相机可能刚断开或还没开机）。")
+        print("      请确认相机已开机并连好 USB；助手会继续重试，也可以按下面步骤重新做一遍。")
+    else:
+        print("  [!] 当前相机还没有解锁工程模式（区域视频限制仍然生效）。")
+    print()
+    _print_unlock_steps()
+    print()
+    print("  现在请在相机上完成上面 1～6 步（相机保持连着 USB 即可，不用拔线）。")
+    print("  完成后助手会自动识别，不用在本窗口按任何键。")
+    t0 = time.time()
+    last_note = t0
+    while True:
+        usb_state, _rows = usb_status()
+        if usb_state == "ready":
+            st, _raw = engine_check_region()
+            if st == "unlocked":
+                print("\n  [OK] 已检测到工程模式解锁完成：区域视频限制已解除。")
+                print("       以后正常开机 USB 服务接口一直可用，刷机和以后升级都省事。")
+                return True
+        now = time.time()
+        if now - last_note >= 20:
+            last_note = now
+            if usb_state != "ready":
+                print("  ... 等待相机重新连上（做完第 6 步：正常开机、不要按组合键、USB 直插电脑）...")
+            else:
+                print("  ... 仍检测到区域限制未解除：请按 1～6 步完整做一遍，")
+                print("      关键是第 5 步关机时要看到屏幕闪出黄色感叹号「!」。")
+        if now - t0 > 300:
+            ans = ask("\n  还没检测到解锁完成。按回车继续等，输入 Q 退出：").upper()
+            if ans == "Q":
+                return False
+            t0 = time.time()
+            last_note = t0
+        time.sleep(2)
 
 
 # --------------------------------------------------------------------------- 上游安装器
@@ -1155,7 +1262,7 @@ def install_outcome(t0: datetime) -> tuple:
 
 
 def run_installer_gui() -> bool:
-    section(4, "启动上游中文安装器（刷机身）")
+    section(5, "启动上游中文安装器（刷机身）")
     if not extraction_ok():
         print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
         return False
@@ -1261,14 +1368,16 @@ def run_all() -> bool:
     """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.13。"""
     _set_console_title("准备中")
     title("GX85 / GX80 · NOVA v5.13 一键刷完")
-    print("  全程离线，共 5 步：")
-    print("    ① 检查文件   ② 准备 SD 卡   ③ 相机与驱动   ④ 刷机身   ⑤ 写卡")
-    print("  机身由上游中文安装器刷写，装完自动写入本版 v5.13 卡内 21 个文件。")
+    print("  全程离线，共 6 步：")
+    print("    ① 检查文件  ② 准备 SD 卡  ③ 相机与驱动  ④ 解锁工程模式  ⑤ 刷机身  ⑥ 写卡")
+    print("  解锁工程模式（区域解锁）是刷机前提，只做一次；机身由上游中文安装器刷写，")
+    print("  装完自动写入本版 v5.13 卡内 21 个文件。")
     print("  四条红线：")
     print("    1. 电池充满；刷机中绝不断电、拔电池、关机、拔 USB 线。")
     print("    2. 相机问「是否更新固件」时，等电脑提示开始更新后再点「是」。")
     print("    3. 选 SD 卡时看清盘符和卷标，不要选系统盘。")
-    print("    4. 不要按 Fn1 + Fn2 开机。")
+    print("    4. 不要按 Fn1 + Fn2 开机（工厂校准）；解锁后关机闪黄色感叹号、")
+    print("       Setup 里多出 ROM BACKUP 都是正常现象，别在 ROM BACKUP 里执行写入项。")
 
     payload = preflight()
     if payload is None:
@@ -1286,10 +1395,15 @@ def run_all() -> bool:
         print("  [X] 相机还没就绪，已退出。插好相机后重新双击 一键开始.bat 即可。")
         return False
 
+    if not ensure_region_unlocked():
+        print("  [X] 工程模式尚未解锁，已停在刷机前（不会改动机身）。")
+        print("      解锁完成后重新双击 一键开始.bat 即可继续，已解锁的相机会直接跳过这一步。")
+        return False
+
     if not run_installer_gui():
         return False
 
-    section(5, f"写入 {CARD_VERSION} 卡内文件")
+    section(6, f"写入 {CARD_VERSION} 卡内文件")
     card = wait_for_card(
         "安装器最后一步会自动把 SD 卡安全弹出。\n  "
         "请把 SD 卡从电脑拔出，等 2 秒再插回读卡器（如果盘符还在就不用动）。",
@@ -1316,6 +1430,21 @@ def run_all() -> bool:
     print(bar)
     _set_console_title("全部完成")
     return True
+
+
+def run_unlock_only() -> bool:
+    """只引导解锁工程模式（不刷机、不写卡）。"""
+    _set_console_title("只解锁工程模式")
+    title("只解锁工程模式（一次性，不刷机、不写卡）")
+    print("  这个模式只检查并引导在相机上完成区域解锁，不运行安装器、不写 SD 卡。")
+    print("  需要相机以服务模式开机（转盘 P 档，按住【回放 + AF/AE LOCK + 右方向键】开机）")
+    print("  并用 USB 线直插电脑。")
+    if not ensure_extracted():
+        return False
+    if not ensure_driver():
+        print("  [X] 相机还没就绪，已退出。")
+        return False
+    return ensure_region_unlocked()
 
 
 def run_card_only() -> bool:
@@ -1397,7 +1526,8 @@ def menu() -> None:
         print("\n  请选择要做的事：")
         print("    1  开始完整安装 / 重装 / 卸载（默认一条龙，推荐）")
         print("    2  只写 SD 卡（以后升级 / 补写，不连相机）")
-        print("    3  查看排障日志")
+        print("    3  只解锁工程模式（刷机前一次性，不刷机不写卡）")
+        print("    4  查看排障日志")
         print("    0  退出")
         print()
         choice = ask("  输入编号回车：")
@@ -1410,11 +1540,13 @@ def menu() -> None:
             elif choice == "2":
                 run_card_only()
             elif choice == "3":
+                run_unlock_only()
+            elif choice == "4":
                 show_logs()
             elif choice == "0":
                 return
             else:
-                print("  输入不对，请输入 0~3。")
+                print("  输入不对，请输入 0~4。")
                 continue
         except SystemExit:
             return
@@ -1427,13 +1559,14 @@ def menu() -> None:
 
 USAGE = """用法（一般直接双击 一键开始.bat 即可）：
 
-  一键开始.bat              一键完整流程（推荐）：体检 → 装驱动 → 刷机身 → 写卡
+  一键开始.bat              一键完整流程（推荐）：体检 → 装驱动 → 解锁工程模式 → 刷机身 → 写卡
   一键开始.bat --card-only  只写 v5.13 到 SD 卡（升级 / 补写，不连相机、不需管理员）
+  一键开始.bat --unlock     只解锁工程模式（刷机前一次性，不刷机不写卡）
   一键开始.bat --menu       高级菜单
   一键开始.bat --logs       查看日志目录
   一键开始.bat --help       显示本帮助
 
-流程共 5 步、全程离线；中途出错或取消不会写卡，重新双击即可接着做。"""
+流程共 6 步、全程离线；解锁工程模式是刷机前提，只做一次；中途出错或取消不会写卡，重新双击即可接着做。"""
 
 
 def main() -> None:
@@ -1447,6 +1580,9 @@ def main() -> None:
             menu()
         elif "--card-only" in args:
             run_card_only()
+            pause()
+        elif "--unlock" in args:
+            run_unlock_only()
             pause()
         elif "--logs" in args:
             show_logs()
