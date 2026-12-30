@@ -509,6 +509,62 @@ def ensure_extracted() -> bool:
     return True
 
 
+def _patch_installer_model_names() -> None:
+    """给解压副本里的上游安装器补上按机身型号命名 SD 卡升级文件的逻辑。
+
+    上游 1.1.1 的 targets.json 只记录了 DMC-GX80 / DMC-GX7MK2 的平台码：国行 DMC-GX85
+    读不到 EEPROM 平台码时会回退成 GX80_V13.bin，但国行机身只认 GX85_V13.bin，必须手动改名。
+    这里只改解压到用户目录的副本（仓库里的上游 zip 原样不动，SHA-256 校验照旧）：
+      1) targets.json：card_prefix_by_model 增加 DMC-GX85 -> GX85_；官方固件搜索路径补 GX85 名称；
+      2) targets.py：DMC-GX85 的平台码固定用 GX85_（即使 EEPROM 读到别的值也按 GX85 命名）；
+      3) card.py：GX85_ 只改文件名，不强制单文件根目录布局（单文件布局只有日版 GX7M2 需要）。
+    """
+    engine = EXTRACT_DIR / "engine"
+    tj = engine / "data" / "targets.json"
+    tp = engine / "gx80inst" / "targets.py"
+    cp = engine / "gx80inst" / "card.py"
+    try:
+        if tj.is_file():
+            data = json.loads(tj.read_text(encoding="utf-8"))
+            prefixes = data.setdefault("card_prefix_by_model", {})
+            changed = False
+            if prefixes.get("DMC-GX85") != "GX85_":
+                prefixes["DMC-GX85"] = "GX85_"
+                changed = True
+            for fw in data.get("firmware", []):
+                o = fw.get("official_package") or {}
+                search = o.get("search")
+                if isinstance(search, list):
+                    for extra in ("~/Downloads/GX85_V13.bin", "~/Downloads/GX85_V13.zip"):
+                        if extra not in search:
+                            search.append(extra)
+                            changed = True
+            if changed:
+                tmp = tj.with_name(tj.name + ".tmp")
+                tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8", newline="\n")
+                os.replace(tmp, tj)
+        if tp.is_file():
+            text = tp.read_text(encoding="utf-8")
+            old = 'd.platform_code = facts.platform_code or t.card_prefix(model) or ""'
+            new = ('d.platform_code = ("GX85_" if model == "DMC-GX85" '
+                   'else (facts.platform_code or t.card_prefix(model) or ""))')
+            if old in text and new not in text:
+                tmp = tp.with_name(tp.name + ".tmp")
+                tmp.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+                os.replace(tmp, tp)
+        if cp.is_file():
+            text = cp.read_text(encoding="utf-8")
+            old = '    if code != own_prefix:\n        p["card_layout"] = "single"'
+            new = '    if code != own_prefix and code != "GX85_":\n        p["card_layout"] = "single"'
+            if old in text and new not in text:
+                tmp = cp.with_name(cp.name + ".tmp")
+                tmp.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+                os.replace(tmp, cp)
+    except Exception as e:
+        print(f"  [!] 安装器型号命名适配没应用成功（{e}）。")
+        print("      如果相机提示找不到固件：把 SD 卡根目录的 GX80_V13.bin 复制改名为 GX85_V13.bin 再升级。")
+
+
 # --------------------------------------------------------------------------- 卡内文件校验与写入
 
 
@@ -1357,6 +1413,7 @@ def run_installer_gui() -> bool:
     if not extraction_ok():
         print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
         return False
+    _patch_installer_model_names()    # 按 DMC-GX85 / GX80 / GX7MK2 自动命名卡上升级文件
     print("  安装器窗口马上弹出，请按窗口里的中文提示走完 5 个阶段：")
     print("  Connect → Back up → Update 1 → Update 2 → Finish")
     print("  看到 All done 后关闭安装器窗口；助手会自动核对结果并继续，")
