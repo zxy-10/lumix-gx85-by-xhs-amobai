@@ -1,9 +1,72 @@
-NOVA b527 v5.05 发布说明（2026-12-30）
+NOVA b527 v5.10 发布说明（2026-12-30）
 ========================================
 
-本包为 v5.05：在 v5.04（六部门全量文件审计修复）基础上，实现取景界面胶囊/临时 note 的渐显渐隐，并修复“clip marked playable”成功提示误用警告红色的问题。v5.05 相对 v5.04（main 5a67e6a）2 个提交 b4d20fa、4180c8f，仅改 src/feat.c、src/feat.h（净 +36/-16）；包含 v5.04 与 v5.03 的全部改动。编码器/码率表、Open Gate 参数、回放修复、LUT、菜单动效、中文语言包未改。
+本包为 v5.10（回退 v5.05 + 首页提示版）：按用户要求把固件代码整体退回 v5.05 基线（v5.06–v5.09 的 -Os 构建、21 KB 预取池、v5.08 预览预热/取消 QBATCH 均不包含在本版固件中），只保留主页面 Live LUT 板块下方的两行提示“长按相册进入胶片预览 / 长按 Fn2 进入 LUT 预览”。相对 v5.05（main 4180c8f）只改 cn/lang/zh.txt、cn/src/cn.c、src/menu.c（+12/−2）；提交 566fca3（回退）+ 69753da（提示），最终 main 69753da clean。中文新增“册”字与两条翻译，NOVAZH2 重建；预取池缩 512 B 以保住 gcap。本包内 v5.06–v5.09 报告/写卡记录只作历史保留。
 
-【v5.05｜当前版本】胶囊/note 渐显渐隐 + 可播放提示改用绿色成功色
+【v5.10｜当前版本（未写卡）】固件回退到 v5.05；主页面 Live LUT 板块加两行长按提示
+  - 范围：相对 v5.05（main 4180c8f）最终 main 69753da clean；仅改 cn/lang/zh.txt、cn/src/cn.c、src/menu.c（+12/−2）；566fca3 把 src/feat.c、src/fw.c、src/menu.c、src/menu.h、cn/src/cn.c 整体恢复为 v5.05；cn/build-map.sh 与 v5.05 相同（全源模块 -O3，仅 natmenu/CN 模块 -Os）。
+  - 首页提示：在 484×160 的 Live LUT 板块状态行下方加两行 F_XS 小字：“长按相册进入胶片预览” / “长按 Fn2 进入 LUT 预览”；英文源串为 “Hold PLAY for film preview” / “Hold Fn2 for Live LUT preview”；加入首页 F_XS 预热表。
+  - 中文：新增两条翻译 + 汉字“册”（DengXian 回退字形）；NOVAZH2 271,882→272,364 B（794→796 strings，607→608 chars）。
+  - 内存账：NOVA13.BIN 578,484 → 578,644 B（+160 B）；CN_POOLB 16,384→15,872（−512 B，为提示/新字保住 gcap）；_end 0x901dc4；free 35,068→35,388 B；gcap 8,320→8,576 B（≥8,192，余量 384 B）；far_free 960 B。
+  - 验证：clean main 69753da 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 15/15（work/v510-anim-test）；host 回归 22/22 ×2（work/v510-host-regression/REPORT.md）；首页中/英文截图已核对（预览/v510-home-zh.png、v510-home-en.png）；未真机。
+  - 真机：**v5.10 尚未写卡、尚未真机验证；当前卡 G: 3F66-CBCA 上仍为 v5.09（2026-12-30 12:48–12:49 写入；v509-write-record.md）**。v5.10 升级需写 NOVA13 + NOVAZH2 + 两份清单（NOVAZH2 改变）。
+  - 风险/回退：v5.06–v5.09 的改动不在本版固件中；相对 v5.05 仅多两行提示、两条翻译/一个汉字、预取池少 512 B。回退 v5.09：NOVA13 578,932 B / ead7618f… + NOVAZH2 271,882 B / 29384570…；回退 v5.05：NOVA13 578,484 B / 9f1da39c…。
+  - 报告：v510-home-hints.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+
+
+【v5.09｜上一版本（已写卡，被 v5.10 回退）】恢复 v5.05 全 -O3：撤回 -Os 构建回归，预取池回到 15.5 KB/256
+  - 范围：相对 v5.08（main 4b90556）1 个提交 726dfd9（最终 main 726dfd9 clean）；仅改 cn/build-map.sh（删除 expo/g9_camset/g9_rating/g9_folder 的 -Os 规则）与 cn/src/cn.c（CN_POOLB 21504→15872、CN_POOLN 336→256）；净 +2/−3。
+  - 根因（用户对照）：用户实测 **v5.05 不卡顿**；v5.08 写入卡后仍卡顿。git diff 4180c8f..02aa89c 只有 cn/build-map.sh 与 cn/src/cn.c 两个文件——v5.05→v5.07 源码未变，变化是 v5.06 的 13 模块 -Os（v5.07 保留 4 个）与预取池 16 KB/256→21 KB/336。expo 在 feat_tick 的 150 ms 慢循环里被调用（c24_poll/sscan_poll/ecm_poll），g9_camset 也被 feat/fw/ovl 相关路径引用；v5.08 的读卡/批处理修复没有消除这次回归。
+  - 修复：全部源模块恢复 -O3（与 v5.05 相同；仅 natmenu 与 CN 模块 -Os）；预取池 21 KB/336→15,872 B/256（v5.05 为 16,384 B/256，少 512 B，用以为全 -O3 保住 gcap ≥8,192）；保留 v5.08 的四文件预览修复。
+  - 内存账：NOVA13.BIN 572,596 → 578,932 B（+6,336）；_end 0x901ec4；free 35,196 → 35,132 B（−64）；gcap 8,448 → 8,384 B（≥8,192，余量 192 B）；far_free 960 B；NOVAZH2 271,882 B 未改。相对 v5.05：NOVA13 +448 B（v5.08 预览代码）、池 −512 B、free +64 B、gcap +64 B。
+  - 验证：clean main 726dfd9 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 16/16（work/v509-anim-test，含 v5.08 预览 0 读卡用例）；host 回归 22/22 ×2（work/v509-host-regression/REPORT.md）；未真机。
+  - 若仍卡顿：下一步把 v5.08 的四文件预览代码也回退到 v5.05 精确源码（代码/布局与 v5.05 完全一致），再逐项恢复。
+  - 真机：**v5.09 已于 2026-12-30 12:48–12:49 写入 G: 3F66-CBCA**（写前 v5.08；写前根 30 文件完整备份到 `work/v509-card-write-G-3F66CBCA/backup-before/`；写卡记录 v509-write-record.md），尚未真机验证。写后根 30 文件、26 个非目标根文件逐字节未变、卡清单 10/10、无临时文件。回退 v5.08：NOVA13 572,596 B / SHA1 b13ee9f6…（或用 `work/v509-card-write-G-3F66CBCA/backup-before/`）；回退 v5.05：NOVA13 578,484 B / SHA1 9f1da39c…。
+  - 报告：v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+
+
+【v5.08｜上一版本（已写卡，仍有卡顿；被 v5.09 取代）】实时预览切换不再逐步读卡；取消快速点击批处理
+  - 范围：相对 v5.07（main 02aa89c）1 个提交 4b90556（最终 main 4b90556 clean）；仅改 src/fw.c、src/menu.c、src/menu.h、src/feat.c（+53/−27）；cn/build-map.sh 的 -O3/-Os 清单与 cn/src/cn.c 的 CN_POOLB 21504 / CN_POOLN 336 未动。
+  - 根因（主机仿真）：
+      * 完整 LUT 页/胶片架按 DISP / Try live 进入紧凑预览调用 peek_enter() 而不是 open_peek()，没有执行 preview_peek_warm_list()；随后每个 LUT/胶片步骤都在切帧内读 SD 卡（逐次打开 LUT14.GX3… / NOVALUTS.BIN）。
+      * feat_preview_warm_lut() 对 V-Log base 卡 LUT 直接返回 0，首次选择也要 base-1 读卡+重采样。
+      * preview_prefetch_tick() 在 feat_look_defer_pending() 时返回并等待 80 ms；紧凑预览只在按键帧运行 menu_tick()，连点期间预取条件永远不满足。
+      * 读卡帧阻塞主循环，约 100 Hz 的按键扫描把后续按压压入 32 项队列；旧 QBATCH 又允许普通页一帧 drain 最多 4 个方向键，恢复时呈现“按键堆积后一次性触发”。
+  - 修复：
+      * preview_peek_warm_list() 移入 peek_enter()，按住 PLAY/Fn2、完整页 DISP/Try live、触摸 Try live 所有入口统一预热；最多预热光标周围 41 项，当前项最后预热，并预热叠加需要的另一张表（LUT 页的当前胶片 / 胶片架的当前 LUT）。
+      * feat_preview_warm_lut() 对非 .cube 的 base=1 卡 LUT 也建立 base-1 缓存（复用 lut_rec/p_scratch，不新增缓冲区；.cube 解析仍留给真实切换）。
+      * preview_prefetch_tick() 在连点期间也能运行：不再要求 look_pending==0 或距上次按键 80 ms；按 pf_dir 预取下一项，已缓存时只是 cb_find。
+      * 删除 QBATCH/menu_tap_batch() 与每帧最多 4 个方向键的 drain；fw.c 每帧最多处理一个普通键，积压按键按原顺序逐帧执行，不再合并跳步。长按重复键仍由 arrow_queued 限制为至多一个待处理。
+  - 测试（host，fixture v502-ftest-card）：
+      * 新增 test_preview_steps_do_not_read_card：T1→P 后清零计数，连续 5 个上键 0 次卡读取、选择 0→7；T0→P 后连续 5 个下键 0 次卡读取、选择 0→4；修复前每一步打开 LUTxx.GX3 / NOVALUTS.BIN。
+      * 手工 V-Log base 卡 LUT 探针：LUT05 base=1 时进预览走一步再回来，0 次卡读取、3 次 IPHOOK。
+      * host 动效 16/16 PASS（work/v508-anim-test；含新增用例）；host 回归 22/22 ×2 PASS（work/v508-host-regression/REPORT.md）；mkv13 626/0；verify_v13.py PASS；未真机。
+  - 内存账：NOVA13.BIN 572,148 → 572,596 B（+448 B）；_end 0x901e84；free 35,644 → 35,196 B；gcap 8,896 → 8,448 B（≥8,192，余量 256 B）；far_free 960 B；NOVAZH2 271,882 B 未改；只增代码，无新堆/帧缓冲/大静态数组。
+  - 代价/风险：从完整页 DISP/Try live 进入预览时首帧前同步预热（最多约 41 张表；胶片架常见 20–26 张），进入可能有一次停顿，交换条件是切换过程中不再读卡。取消 QBATCH 后若仍有其他慢帧，按键按一帧一个顺序追赶，不会合并触发；追赶速度会慢于一帧多键。
+  - 真机：**v5.08 已于 2026-12-30 12:32–12:33 写入 G: 3F66-CBCA**（写前 v5.07；写前根 30 文件完整备份到 `work/v508-card-write-G-3F66CBCA/backup-before/`；写卡记录 v508-write-record.md），尚未真机验证。写后根 30 文件、26 个非目标根文件逐字节未变、卡清单 10/10、无临时文件。回退 v5.07：NOVA13 572,148 B / SHA1 8d68179141ff2e24375e74ee30cff0e4cc44242a / NOVAZH2 271,882 B 不变（备份或 v5.07 包）。
+  - 报告：v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+
+
+【v5.07｜上一版本（已写卡）】红线修正：LUT/胶片/菜单路径恢复 -O3，冷门 4 模块 -Os + 中文预取池 21 KB/336
+  - 范围：相对 v5.06（main 1264fd0）1 个提交 02aa89c（最终 main 02aa89c clean）；仅改 cn/build-map.sh（冷门 -Os 列表 13→4）与 cn/src/cn.c（CN_POOLB 21504、CN_POOLN 336）；净 +3/-3。
+  - 红线回退：v5.06 曾把 13 个模块改成 -Os，其中 lutc、cube、pstyle、peaking、lcdcal、shutsnd、opengate、g9_fnx 直接/间接参与 LUT/胶片实时预览或菜单选项/输入，无法保证红线；v5.07 将这些模块全部恢复 -O3（与 v5.05 完全一致）。feat/menu/pages/looks/gfx/ui/can/fw/g9grain/hud/ovl/g9menu 等也保持 -O3。
+  - 仅 4 个非逐帧/非菜单切换 IO/后处理模块保持 -Os：expo（视频后处理/曝光修复）、g9_camset（快照文件 IO；自动保存 cs_auto_tick 自 v4.42 起 cs_ok=-1 直接返回）、g9_rating（评分/文件 IO）、g9_folder（文件夹操作，当前无菜单调用路径）。
+  - 中文预取池：CN_POOLB 16384→21504（+5,120 B）、CN_POOLN 256→336（+640 B），共 +5,760 B BSS；不新增堆、帧缓冲或栈数组；CN_WARMN 仍 256。v5.06 的 32 KB/512 因依赖红线模块 -Os 而撤回（只保留 4 模块 -Os 时省 6,336 B，不足以支撑 32 KB）。
+  - 内存账：NOVA13.BIN 578,484 → 572,148 B（相对 v5.05 省 6,336 B）；_end 0x901cc4；free 35,644 B（相对 v5.05 +576 B，≥30,000）；gcap 8,896 B（相对 v5.05 +576 B，≥8,192，余量 704 B）；far_free 960 B 不变；NOVAZH2 271,882 B 未改。
+  - 验证：clean main 02aa89c 构建通过（mkv13 626/0）；verify_v13.py RESULT: PASS；host 动效 15/15 PASS（work/v507-anim-test）；22 例既有回归 ×2 PASS（work/v507-host-regression/REPORT.md）；未真机。
+  - 红线保证方式：没有真机逐帧基准；保证来自“LUT/胶片实时预览与菜单连续切换相关模块编译选项与 v5.05 一致（-O3），算法/数据未变”，而不是靠未验证的性能数字。真机仍建议做 LUT/胶片快速切换、长按值键、多次单击回归测试。
+  - 风险/回退：4 个 -Os 模块仅影响视频后处理/曝光修复、卡片快照 IO、评分 IO、文件夹操作；如异常可回退 v5.05（NOVA13 578,484 B / SHA1 9f1da39c9ce5248f3bd0d00c6636b66ecc84a588 / NOVAZH2 271,882 B 不变）。
+  - 真机：v5.07 已写入 G: 3F66-CBCA（2026-12-30 12:04 左右；见 v507-write-record.md），尚未真机验证。写前卡上为 v5.05（写前根 30 文件；已完整备份 30 个根文件到 work/v507-card-write-G-3F66CBCA/backup-before/）；v5.06 未写卡、已被 v5.07 取代；v5.04 未写卡；v5.03 已写卡 DD20-814C（00:37:44，用户确认新视频与使用正常）。
+  - 报告：v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史，未写卡）；v505-capsule-fade.md、v505-review.md、v505-write-record.md 及 v5.04/v5.03 报告。
+
+【v5.06｜上一版本（未写卡，已被 v5.07 取代）】冷门代码 -Os 换中文预取池 32 KB/512（内存换性能）
+  - 注意：v5.06 的 13 个 -Os 模块包含 LUT/胶片实时预览与菜单选项相关模块，不能满足用户红线，已被 v5.07 取代；v5.06 从未写卡、未真机验证。以下记录仅作历史。
+  - 范围：相对 v5.05（main 4180c8f）1 个提交 1264fd0；仅改 cn/build-map.sh（冷门 13 模块 -Os）与 cn/src/cn.c（CN_POOLB 32768、CN_POOLN 512）。
+  - 内存账：NOVA13.BIN 560,108 B；_end 0x901f44；free 35,004 B；gcap 8,256 B（余量 64 B）；far_free 960 B；NOVAZH2 271,882 B 未改。
+  - 验证：verify PASS；host 动效 15/15；回归 22/22×2；未真机。
+  - 报告：v506-memory-performance.md。
+
+【v5.05｜上一版本（已写卡）】胶囊/note 渐显渐隐 + 可播放提示改用绿色成功色
   - 范围：相对 v5.04（main 5a67e6a）2 个提交 b4d20fa、4180c8f（最终 main 4180c8f clean）；仅改 src/feat.c、src/feat.h（净 +36/-16）。
   - 胶囊渐显/渐隐：
       * 取景界面普通状态胶囊（LOOK/LUT/胶片、sscan 状态，304×24）出现时 32 步渐入、消失时 32 步渐出，约 220–230 ms；alpha 到 255 后不再因 alpha 变化重绘。

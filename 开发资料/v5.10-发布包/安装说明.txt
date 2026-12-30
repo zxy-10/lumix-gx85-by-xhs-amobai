@@ -1,0 +1,54 @@
+NOVA b527 v5.10 安装与使用说明（2026-12-30）
+===============================================
+适用：LUMIX GX80 / GX85 / GX7 Mark II，相机固件 **v1.3**（只支持 v1.3）。
+本包为 v5.10（固件代码基线为 v5.05）；上一版发布包 v5.09（已写入卡，但按用户要求回退；v5.10 尚未写卡；v5.08/v5.07 已写卡后报告卡顿；v5.06、v5.04 未写卡；v5.05、v5.03、v5.02、v5.01、v4.98 保留，v4.99/v5.00 已废弃）。v5.10 相对 v5.05（main 4180c8f）最终 main 69753da clean，只改 cn/lang/zh.txt、cn/src/cn.c、src/menu.c（+12/−2）；v5.06–v5.09 的 -Os、预取池和预览代码均不包含。包含 v5.07 的 -O3 红线修正、v5.05 的胶囊渐显渐隐与可播放提示绿色、v5.04 的六部门审计修复、v5.03 的 Open Gate/隐藏画质/码率修复。
+说明：**v5.10 尚未写卡、尚未真机验证；当前卡 G: 3F66-CBCA 上为 v5.09（2026-12-30 12:48–12:49 写入，尚未真机，见 研究报告/v509-write-record.md）**。v5.10 按用户要求回退到 v5.05 固件代码并加首页提示；v5.08 写前备份在 `work/v508-card-write-G-3F66CBCA/backup-before/`；v5.07 写卡记录见 v507-write-record.md；v5.06 未写卡；v5.04 未写卡；v5.03 在 DD20-814C（bc6ac587…，见 v503-write-record.md）。当前卡上固件以卡根 NOVA13.BIN 的 SHA1 为准。再次升级/回退前请备份卡根现有 NOVA13.BIN、NOVAZH2.BIN、SHA1SUMS.TXT 与 SHA256SUMS.txt。
+
+一、安装（无需刷机工具）
+  1. 把 SD 卡插入电脑（卡根目录，与 DCIM 同级）。
+  2. 先备份卡根原有 NOVA13.BIN、NOVAZH2.BIN、SHA1SUMS.TXT、SHA256SUMS.txt。
+  3. 把本包「卡内文件」目录里的 21 个文件复制到卡根，覆盖同名：
+       GX80LDR.BIN  NOVA13.BIN  NOVAZH2.BIN
+       NOVALUTS.BIN  NOVALUTS.IDX
+       LUT01.GX3 ~ LUT11.GX3  LUT07-11-说明.txt  LUT中文名-对照表.txt
+       SHUTTER.WAV  SHA1SUMS.TXT  SHA256SUMS.txt
+     - **不含 NOVA12.BIN**；**不含 NOVA.CFG / NOVA.RUN / NOVA.NEW**。
+     - 从 v5.09 升级：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（提示新增汉字/翻译；LUT/NOVALUTS 不变）。
+     - 从 v5.05–v5.08 升级：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NO13 回 v5.05 基线，NOVAZH2 为新提示字库）。
+     - 从 v5.04 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；卡内文件不全时全部 21 个文件覆盖。
+  4. 校验：按「校验/SHA1SUMS.TXT」或「校验/SHA256SUMS.txt」核对卡根 10 个文件（10/10）。
+  5. 安全弹出 SD 卡，装回相机开机；等 NOVA 启动完成。
+
+二、v5.10 改了什么（回退 v5.05 + 首页两行提示）
+  - 回退：固件代码整体回到 v5.05（main 4180c8f）；v5.06–v5.09 的 -Os 构建、21 KB 预取池、v5.08 预览预热/取消 QBATCH 均不在本版中。
+  - 首页提示：在主页面 484×160 的 Live LUT 板块下方空白处加两行 F_XS 小字：“长按相册进入胶片预览”和“长按 Fn2 进入 LUT 预览”；英文源串 “Hold PLAY for film preview” / “Hold Fn2 for Live LUT preview”。
+  - 中文：新增两条翻译和汉字“册”，NOVAZH2 重建为 272,364 B（796 strings / 608 chars）；提示字符串加入首页 F_XS 预热表。
+  - 内存账：NOVA13 578,484 → 578,644 B；CN_POOLB 16,384 → 15,872 B（−512 B，给提示代码/新字让出 gcap）；_end 0x901dc4；free 35,388 B；gcap 8,576 B（≥8,192，余量 384 B）；far_free 960 B。
+  - 验证：clean main 69753da 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 15/15；host 回归 22/22 ×2；首页中/英文截图已核对；未真机。
+  - 继承 v5.05：胶囊/note 渐显渐隐、成功提示绿色，以及 v5.04/v5.03 的全部历史修复（v5.06–v5.09 不继承）。
+
+三、验证方法（建议做一次）
+  1. v5.10 首页提示 + v5.05 手感回归（写入后测试）：先看主页面 Live LUT 板块下方两行中文提示是否完整；再按 v5.05 手感测试 LUT/胶片实时预览快速连点、长按切换和普通菜单连续切换。从完整 LUT 页/胶片架按 DISP 或 Try live 进入实时预览，**立即**快速连续单击方向键（以及长按连续切换），确认名称/光标逐步跟手、画面不再偶尔停顿，也不出现按了几次后一次跳多步；胶片与 LUT 都试。普通菜单页也快速连点，确认一次只走一步。
+  2. 红线回归：在实时 LUT/胶片预览界面用左右键快速切换胶片/LUT（多次单击与长按都要试），确认预览画面/菜单不卡顿；在菜单普通页/选择器连续快速切换选项（多次单击与长按），确认高亮、数值、预览响应顺畅；与 v5.05 对比手感应一致，不应再出现卡顿/按了几次后一次跳多步。
+  3. v5.05 回归：切换胶片/LUT 后退出菜单看胶囊渐入渐出；录高码率视频回到拍摄界面，“clip marked playable: 文件名”圆点应为绿色并渐入渐出；失败提示仍为橙红色。菜单打开/进回放/系统界面仍硬切属正常。
+  4. v5.04 回归：录制中（含按下快门瞬间）进入 Video 页选 Hidden quality / Open gate / 4K 24p 应提示 Not while recording；录制中删除卡片胶片快照应被拒绝；高亮滑动中转拨盘应落位无残影；Open Gate 开启时选 Hidden/4K24 应弹清除提示；Grain 切换无异常尺寸。
+  5. v5.03 回归：Open Gate/隐藏画质/4K 24p 的延迟清理、保留设置、重复提示按 v5.03 安装说明步骤回归。
+  6. 码率对比：同场景分别录 FHD 60p 200M 与 FHD 60p 100M 几秒比较实际码率；200M 属 VBR，低细节或 QP 20 下限时达不到标称属正常。
+  7. 回放/媒体：卡上已有媒体不受本版固件影响；不要使用 4K150/200 或 4K24 125M。
+
+四、回退
+  - 回到 v5.09（当前卡上版本）：用 v5.09 候选/备份的 NOVA13.BIN（578,932 B / SHA1 ead7618f…）+ NOVAZH2.BIN（271,882 B / SHA1 29384570…）及对应清单覆盖；NOVALUTS/LUT 不变。
+  - 回到 v5.08（写前卡上版本）：用 v5.08 候选/备份的 NOVA13.BIN（572,596 B / SHA1 b13ee9f6f6e2c6c1d50dc809c1f6b05fc977da3c / SHA256 b4363604d62bd7ec3f28ac21bbd26d51c8e2d89e793dd7b877e868dc71b44d43）与写前备份 `work/v509-card-write-G-3F66CBCA/backup-before/` 或 v5.08 包；NOVAZH2/LUT/NOVALUTS 未变，实际只需回退 NOVA13 + 清单。
+  - 回到 v5.07：用 v5.07 候选/备份的 NOVA13.BIN（572,148 B / SHA1 8d68179141ff2e24375e74ee30cff0e4cc44242a / SHA256 51c90bebd7c2b82e00446487ade135bff2c703e4172ebd40df547c4a59af6efa）与当前 NOVAZH2.BIN（271,882 B / SHA1 2938457033e8099ee0fac2c5efa573640722cb15）及对应清单覆盖；NOVAZH2/LUT 未变，实际只需回退 NOVA13.BIN。
+  - 回到 v5.05：用 v5.05 候选/备份的 NOVA13.BIN（578,484 B / SHA1 9f1da39c9ce5248f3bd0d00c6636b66ecc84a588）与 NOVAZH2.BIN（271,882 B / SHA1 2938457033e8099ee0fac2c5efa573640722cb15）及对应清单覆盖；v5.10 的 NOVAZH2 已因提示字库改变，回退 v5.05 时需同时写 NOVAZH2.BIN。
+  - 回到 v5.06：不推荐（v5.06 未写卡、红线下 13 模块 -Os，已由 v5.07 取代）。
+  - 回到 v5.04：用 v5.04 候选 NOVA13.BIN（578,388 B / SHA1 b615fb9057b65cf7362da0390bef82f531a25538）与 NOVAZH2.BIN（271,882 B / SHA1 2938457033e8099ee0fac2c5efa573640722cb15）及对应清单覆盖。
+  - 回到 v5.03：用 v5.03 候选 NOVA13.BIN（578,044 B / SHA1 bc6ac5878dfb4a8c89a831460989f067bbd65f31）与 NOVAZH2.BIN（271,242 B / SHA1 0d4c1af57ba5ab93da6a7fec373e54ae4e94fd87）及对应清单覆盖。
+  - 回到 v5.02：用 v5.02 发布包中的 NOVA13.BIN（577,420 B / SHA1 67665af1…）、NOVAZH2.BIN（271,196 B / SHA1 3828063d…）及对应清单覆盖。
+  - 回退时保留自己的 NOVA.CFG、LUT、LUTS/NAMES 与媒体；不要使用已废弃的 v4.99 / v5.00。
+
+五、已知限制
+  - 仅支持 v1.3；禁止 4K150/200；没有 4K24 125M；4K30 125M 机身回放仍未获最终确认（本轮未改回放逻辑）。
+  - 码率是 VBR 峰值/目标上限，不是固定值；FHD 200M 在低细节场景受 QP 20 限制可明显低于标称，30p 与 60p 的帧数差也会使实际码率约减半。
+  - v5.10 尚未写卡、尚未真机验证；gcap 余量 384 B（全 -O3 后比 v5.08 少 64 B）；预取池比 v5.05 少 512 B。后续若再加功能/文案，需要先进一步压缩代码或缩小中文预取池。
+  - 进入实时预览时首次预热会同步读表，可能有一次性停顿；切换过程不读卡。若进入停顿明显，可后续考虑批量预读或缩小预热窗口。
