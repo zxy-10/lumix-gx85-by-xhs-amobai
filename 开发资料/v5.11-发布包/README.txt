@@ -1,27 +1,44 @@
-NOVA b527 v5.10 发布包（2026-12-30）
+NOVA b527 v5.11 发布包（2026-12-30）
 =====================================
-当前版本：v5.10（GX80 / GX85 / GX7 Mark II；v1.3 only）
-上一版发布包：v5.09（已写入卡；**v5.10 尚未写卡、尚未真机验证**。v5.08/v5.07 已写卡但用户真机报告卡顿；v5.06/v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 也保留作回退）。
-一句话：v5.10 按用户要求 **回退到 v5.05 固件基线**（v5.06–v5.09 的 -Os、预取池和预览改动都不包含在本版固件中），只在主页面“实时 LUT / Live LUT”板块下方空白处增加两行操作提示：**“长按相册进入胶片预览” / “长按 Fn2 进入 LUT 预览”**（英文界面为 Hold PLAY for film preview / Hold Fn2 for Live LUT preview）。中文提示新增汉字“册”并重编 NOVAZH2；为容纳提示代码和字库，中文预取池从 v5.05 的 16 KB/256 缩到 15,872 B/256。不改编码器/码率表、Open Gate、回放、LUT/胶片算法、菜单动效及其它 UI。
+当前版本：v5.11（GX80 / GX85 / GX7 Mark II；v1.3 only）
+上一版发布包：v5.10（已写入卡；**v5.11 已写入 G: 3F66-CBCA，尚未真机验证**。v5.09/v5.08/v5.07 已写卡；v5.06、v5.04 未写卡；v5.03 只写卡、未生成发布包；v5.05、v5.02、v5.01、v4.98 也保留作回退）。
+一句话：v5.11 修复实时预览波轮：在胶片架 / Live LUT 的紧凑实时预览中，波轮向下原本被映射成 Right（打开微调页），只有向上能切换；v5.11 把这两个列表的波轮两个方向都映射为 Down/Up（下一项/上一项），其它紧凑设置页波轮改值、物理方向键行为、首页两行提示均保持不变。固件仍以 v5.05 为基线；不改编码器/码率表、Open Gate、回放、LUT/胶片算法及字库。
 
 目录：
   卡内文件/      21 个要复制到 SD 卡根目录的文件（与 DCIM 同级；不含 NOVA.CFG、NOVA.RUN、NOVA.NEW、NOVA12.BIN）
   校验/          SHA1SUMS.TXT、SHA256SUMS.txt（卡内清单副本）+ 发布包-SHA256.txt
-  源码/          NOVA-b527-v5.10-完整源码-20261230.zip（main 69753da clean）
-  研究报告/      v5.10 回退 v5.05 + 首页两行提示报告；v5.09 构建策略回归报告、写卡记录（历史，v5.10 已回退）；v5.08 预览卡顿/按键堆积根因与修复报告、写卡记录（真机仍卡顿，被 v5.09 取代）；v5.07 红线修正报告、写卡记录；v5.06 内存换性能报告（未写卡、已被取代）；v5.05 胶囊渐显/渐隐与红色提示修复报告、独立审查报告、写卡记录；v5.04 六部门审计与修复报告、胶囊评估；v5.03 Open Gate/隐藏画质/码率/写卡报告，以及 v5.02 及历史报告
+  源码/          NOVA-b527-v5.11-完整源码-20261230.zip（main 091ec97 clean）
+  研究报告/      v5.11 波轮双向切换修复报告、写卡记录；v5.10 回退 v5.05 + 首页两行提示报告、写卡记录；v5.09 构建策略回归报告、写卡记录（历史，v5.10 已回退）；v5.08 预览卡顿/按键堆积根因与修复报告、写卡记录（真机仍卡顿，被 v5.09 取代）；v5.07 红线修正报告、写卡记录；v5.06 内存换性能报告（未写卡、已被取代）；v5.05 胶囊渐显/渐隐与红色提示修复报告、独立审查报告、写卡记录；v5.04 六部门审计与修复报告、胶囊评估；v5.03 Open Gate/隐藏画质/码率/写卡报告，以及 v5.02 及历史报告
   预览/          v5.10 主页面 Live LUT 两行提示（中文/英文）截图，以及 v5.02/v4.99 及历史截图
   发布说明.txt
   安装说明.txt
   README.txt     本文件
 
 快速升级：
+  - 从 v5.10 升级：覆盖 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2、LUT/NOVALUTS 不变；v5.10 是当前卡上版本）。
   - 从 v5.09 升级（上一版）：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt（NOVAZH2 因新增提示汉字/翻译而改变；LUT/NOVALUTS 不变）。
   - 从 v5.05–v5.08 升级：同样覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；NOVA13 回到 v5.05 代码基线，NOVAZH2 需新提示字库。
   - 从 v5.04 或更早：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；卡内文件不全时把 卡内文件/ 全部 21 个文件复制到卡根覆盖同名。
   - 本包不含 NOVA.CFG（保留你自己的设置）、NOVA.RUN、NOVA.NEW 和 NOVA12.BIN。
   - 升级前请先备份卡根原有 NOVA13.BIN、NOVAZH2.BIN 与两份清单。
 
-v5.10 重点：
+v5.11 重点：
+  - NOVA13.BIN 578,708 B
+    SHA1   de9d4db42a2109c10171ee80ea3aab12dd0fb0b4
+    SHA256 a27da4683f3fca22d517e0d79f536f01360874a2b02c04873af6f420f082e80a
+  - NOVAZH2.BIN 272,364 B（与 v5.10 相同）
+    SHA1   20dc6173c8273c4ae00034b9520527bdecaeb883
+    SHA256 f0085ee41685a94e69e2b6988410455d8d5ea5fd2f1c866a3d6b683afa97d5f3
+  - 范围：相对 v5.10（main 69753da）1 个提交 091ec97，仅改 src/fw.c、src/menu.c、src/menu.h（+15/−4）；首页提示、字库、构建选项/预取池未动。
+  - 根因：fw.c 的 key_after() 对所有紧凑预览把波轮映射成 K_RIGHT/K_LEFT；在胶片架/Live LUT 的 key_peek() 里 K_RIGHT 是“微调”（并退出紧凑预览），所以向下拨轮进入微调，只有向上（K_LEFT）能选上一项。
+  - 修复：新增 menu_compact_list()（仅紧凑胶片架/Live LUT 为真）和 menu_dial_key(d)：这两个列表 d>0→K_DOWN、d<0→K_UP；其它紧凑设置页仍 d>0→K_RIGHT、d<0→K_LEFT（改值）；非紧凑页面不变。fw.c 调用 menu_dial_key(d)；物理方向键含义不变（Right 仍是微调）。
+  - 验证：clean main 091ec97 构建通过（mkv13 626/0）；verify_v13.py PASS；新增 host 用例 test_preview_dial_steps_both_ways（host `+`/`-` token 调用同一 menu_dial_key；LUT 打开当前项后 +/− 仍保持 compact=1；胶片选择 0→1→0 且 compact 始终 1）；host 动效 16/16 PASS（work/v511-anim-test）；host 回归 22/22 ×2 PASS（work/v511-host-regression/REPORT.md）；未真机。
+  - 内存账：NOVA13 578,644 → 578,708 B（+64）；_end 0x901dc4 → 0x901e04；free 35,388 → 35,324 B；gcap 8,576 → 8,512 B（≥8,192，余量 320 B）；far_free 960 B；NOVAZH2 未变。
+  - 真机：**v5.11 已写入 G: 3F66-CBCA（2026-12-30 13:10–13:11；见 研究报告/v511-write-record.md），尚未真机验证**。写前卡上为 v5.10（写前根 30 文件完整备份至 `work/v511-card-write-G-3F66CBCA/backup-before/`；写后根 30 文件、27 个非目标根文件逐字节未变、清单 10/10、无临时文件；NOVAZH2 未重写，与包一致）。
+  - 风险/回退：仅改变波轮在紧凑胶片/LUT 预览的映射；物理左右键与其它页面不变。回退 v5.10：NOVA13 578,644 B / b9a74a73…（或写前备份 `work/v510-card-write-G-3F66CBCA/backup-before/`）。
+  - 报告：v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+
+v5.10（上一版，已写卡）重点：
   - NOVA13.BIN 578,644 B
     SHA1   b9a74a738e40eebbad36ac97d22040d7e93fc783
     SHA256 1e57d2886f2465f4920418825d1dd0282bb453aedb8335af31dd815579e0e57a
@@ -34,9 +51,10 @@ v5.10 重点：
   - 内存账：NOVA13 578,484 → 578,644 B（+160 B，提示代码）；CN_POOLB 16,384 → 15,872 B（−512 B，为提示代码/新字让出 gcap）；_end 0x901dc4；free 35,068 → 35,388 B（+320）；gcap 8,320 → 8,576 B（≥8,192，余量 384 B）；far_free 960 B。
   - 验证：clean main 69753da 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 15/15 PASS（work/v510-anim-test；v5.08 的 0 读卡用例已移除，因为回到 v5.05 基线）；host 回归 22/22 ×2 PASS（work/v510-host-regression/REPORT.md）；首页中/英文截图已核对（预览/v510-home-zh.png、v510-home-en.png）；未真机。
   - 重要：v5.06–v5.09 的 `-Os` 变化、21 KB/336 池、v5.08 预览预热/取消 QBATCH 均不在 v5.10 固件中；本包中这些版本的报告与写卡记录仅作历史保留。
-  - 真机：**v5.10 尚未写卡、尚未真机验证；当前卡 G: 3F66-CBCA 上仍为 v5.09（2026-12-30 12:48–12:49 写入；写卡记录 研究报告/v509-write-record.md）**。v5.10 升级需写 NOVA13 + NOVAZH2 + 两份清单。
+  - 真机：**v5.10 已写入 G: 3F66-CBCA（2026-12-30 13:00–13:01；见 研究报告/v510-write-record.md），尚未真机验证**。写前卡上为 v5.09（写前根 30 文件完整备份至 `work/v510-card-write-G-3F66CBCA/backup-before/`；写后根 30 文件、26 个非目标根文件逐字节未变、清单 10/10、无临时文件）。
   - 风险/回退：相对 v5.05，只多两行首页提示、多一个汉字/两条翻译、预取池少 512 B；固件行为与 v5.05 一致。回退 v5.09：NOVA13 578,932 B / ead7618f… + NOVAZH2 271,882 B / 29384570…；回退 v5.05：NOVA13 578,484 B / 9f1da39c…。
-  - 报告：v510-home-hints.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+  - 后续：v5.11 修复紧凑胶片/LUT 预览的波轮双向切换（v5.10 的首页提示保留）。
+  - 报告：v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
 
 v5.09（上一版，已写卡，被 v5.10 回退）重点：
   - NOVA13.BIN 578,932 B

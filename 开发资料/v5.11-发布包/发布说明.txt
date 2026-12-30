@@ -1,17 +1,28 @@
-NOVA b527 v5.10 发布说明（2026-12-30）
+NOVA b527 v5.11 发布说明（2026-12-30）
 ========================================
 
-本包为 v5.10（回退 v5.05 + 首页提示版）：按用户要求把固件代码整体退回 v5.05 基线（v5.06–v5.09 的 -Os 构建、21 KB 预取池、v5.08 预览预热/取消 QBATCH 均不包含在本版固件中），只保留主页面 Live LUT 板块下方的两行提示“长按相册进入胶片预览 / 长按 Fn2 进入 LUT 预览”。相对 v5.05（main 4180c8f）只改 cn/lang/zh.txt、cn/src/cn.c、src/menu.c（+12/−2）；提交 566fca3（回退）+ 69753da（提示），最终 main 69753da clean。中文新增“册”字与两条翻译，NOVAZH2 重建；预取池缩 512 B 以保住 gcap。本包内 v5.06–v5.09 报告/写卡记录只作历史保留。
+本包为 v5.11（波轮双向切换修复版）：在胶片架 / Live LUT 的实时预览中，波轮向下原本被映射成 Right（进入微调页），只有向上能选上一项；v5.11 把这两个紧凑列表的波轮映射改为 Down/Up，其它紧凑设置页仍左右改值、物理方向键含义不变。固件基线仍为 v5.05 + v5.10 的首页两行提示；相对 v5.10（main 69753da）1 个提交 091ec97，仅改 src/fw.c、src/menu.c、src/menu.h（+15/−4）；首页提示、字库、预取池/构建选项不变。
 
-【v5.10｜当前版本（未写卡）】固件回退到 v5.05；主页面 Live LUT 板块加两行长按提示
+【v5.11｜当前版本（已写卡）】波轮在胶片/LUT 实时预览中双向切换，不再误入微调
+  - 范围：相对 v5.10（main 69753da）1 个提交 091ec97（最终 main 091ec97 clean）；仅改 src/fw.c、src/menu.c、src/menu.h（+15/−4）。
+  - 根因：fw.c key_after() 原先把所有紧凑预览的波轮映射成 K_RIGHT/K_LEFT；胶片架/Live LUT 的 key_peek() 里 K_RIGHT 是微调（且退出 compact），所以向下拨轮进入微调，只有向上（K_LEFT）选上一项。
+  - 修复：新增 menu_compact_list()（紧凑胶片架或 Live LUT 时为真）与 menu_dial_key(d)：这两个列表 d>0→K_DOWN（下一项）、d<0→K_UP（上一项）；其它紧凑设置页仍 K_RIGHT/K_LEFT（波轮改值）；非紧凑页面不变。fw.c 改为调用 menu_dial_key(d)；物理方向键含义不变（右仍微调）。
+  - 验证：clean main 091ec97 构建通过（mkv13 626/0）；verify_v13.py PASS；新增 host 用例 test_preview_dial_steps_both_ways（host `+`/`-` token 走同一个 menu_dial_key：LUT 开启当前项后 +/− 仍 compact=1；胶片选择 0→1→0 且 compact 始终 1）；host 动效 16/16（work/v511-anim-test）；host 回归 22/22 ×2（work/v511-host-regression/REPORT.md）；未真机。
+  - 内存账：NOVA13.BIN 578,644 → 578,708 B（+64）；_end 0x901e04；free 35,388 → 35,324 B；gcap 8,576 → 8,512 B（≥8,192，余量 320 B）；far_free 960 B；NOVAZH2 272,364 B 未改。
+  - 真机：**v5.11 已于 2026-12-30 13:10–13:11 写入 G: 3F66-CBCA**（写前 v5.10；写前根 30 文件完整备份到 `work/v511-card-write-G-3F66CBCA/backup-before/`；写卡记录 v511-write-record.md），尚未真机验证。写后根 30 文件、27 个非目标根文件逐字节未变、卡清单 10/10、无临时文件（NOVAZH2 未重写）。回退 v5.10：NOVA13 578,644 B / b9a74a73…。
+  - 回退 v5.10：NOVA13 578,644 B / b9a74a73…（或写前备份 `work/v510-card-write-G-3F66CBCA/backup-before/`）。
+  - 报告：v511-dial-preview.md、v511-write-record.md；v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+
+
+【v5.10｜上一版本（已写卡）】固件回退到 v5.05；主页面 Live LUT 板块加两行长按提示
   - 范围：相对 v5.05（main 4180c8f）最终 main 69753da clean；仅改 cn/lang/zh.txt、cn/src/cn.c、src/menu.c（+12/−2）；566fca3 把 src/feat.c、src/fw.c、src/menu.c、src/menu.h、cn/src/cn.c 整体恢复为 v5.05；cn/build-map.sh 与 v5.05 相同（全源模块 -O3，仅 natmenu/CN 模块 -Os）。
   - 首页提示：在 484×160 的 Live LUT 板块状态行下方加两行 F_XS 小字：“长按相册进入胶片预览” / “长按 Fn2 进入 LUT 预览”；英文源串为 “Hold PLAY for film preview” / “Hold Fn2 for Live LUT preview”；加入首页 F_XS 预热表。
   - 中文：新增两条翻译 + 汉字“册”（DengXian 回退字形）；NOVAZH2 271,882→272,364 B（794→796 strings，607→608 chars）。
   - 内存账：NOVA13.BIN 578,484 → 578,644 B（+160 B）；CN_POOLB 16,384→15,872（−512 B，为提示/新字保住 gcap）；_end 0x901dc4；free 35,068→35,388 B；gcap 8,320→8,576 B（≥8,192，余量 384 B）；far_free 960 B。
   - 验证：clean main 69753da 构建通过（mkv13 626/0）；verify_v13.py PASS；host 动效 15/15（work/v510-anim-test）；host 回归 22/22 ×2（work/v510-host-regression/REPORT.md）；首页中/英文截图已核对（预览/v510-home-zh.png、v510-home-en.png）；未真机。
-  - 真机：**v5.10 尚未写卡、尚未真机验证；当前卡 G: 3F66-CBCA 上仍为 v5.09（2026-12-30 12:48–12:49 写入；v509-write-record.md）**。v5.10 升级需写 NOVA13 + NOVAZH2 + 两份清单（NOVAZH2 改变）。
+  - 真机：**v5.10 已于 2026-12-30 13:00–13:01 写入 G: 3F66-CBCA**（写前 v5.09；写前根 30 文件完整备份到 `work/v510-card-write-G-3F66CBCA/backup-before/`；写卡记录 v510-write-record.md），尚未真机验证。写后根 30 文件、26 个非目标根文件逐字节未变、卡清单 10/10、无临时文件。回退 v5.09：NOVA13 578,932 B / ead7618f… + NOVAZH2 271,882 B / 29384570…。
   - 风险/回退：v5.06–v5.09 的改动不在本版固件中；相对 v5.05 仅多两行提示、两条翻译/一个汉字、预取池少 512 B。回退 v5.09：NOVA13 578,932 B / ead7618f… + NOVAZH2 271,882 B / 29384570…；回退 v5.05：NOVA13 578,484 B / 9f1da39c…。
-  - 报告：v510-home-hints.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
+  - 报告：v510-home-hints.md、v510-write-record.md；v509-build-regression.md、v509-write-record.md；v508-preview-stutter.md、v508-write-record.md；v507-performance-redline.md、v507-write-record.md；v506-memory-performance.md（历史）等。
 
 
 【v5.09｜上一版本（已写卡，被 v5.10 回退）】恢复 v5.05 全 -O3：撤回 -Os 构建回归，预取池回到 15.5 KB/256
