@@ -746,7 +746,9 @@ _user32.EnumWindows.restype = wintypes.BOOL
 
 _WM_COMMAND = 0x0111
 _WM_CLOSE = 0x0010
+_WM_GETTEXT = 0x000D
 _BM_CLICK = 0x00F5
+_ERROR_TIMEOUT = 1460
 _CB_GETCOUNT = 0x0146
 _CB_GETCURSEL = 0x0147
 _CB_GETLBTEXT = 0x0148
@@ -799,8 +801,21 @@ def _class_of(hwnd) -> str:
 
 
 def _item_text(hwnd, cid: int) -> str:
+    """读取对话框控件的文本。
+
+    不能用 GetDlgItemTextW：它读别的进程里的编辑框/静态框会返回空字符串，
+    必须对控件窗口发 WM_GETTEXT（系统消息，跨进程时由系统负责搬运缓冲区）。
+    """
+    ctrl = _user32.GetDlgItem(hwnd, cid)
+    if not ctrl:
+        return ""
     buf = ctypes.create_unicode_buffer(512)
-    _user32.GetDlgItemTextW(hwnd, cid, buf, 512)
+    ptr = ctypes.cast(buf, ctypes.c_void_p).value or 0
+    res = ctypes.c_ssize_t(0)
+    ctypes.set_last_error(0)
+    ok = _user32.SendMessageTimeoutW(ctrl, _WM_GETTEXT, 512, ptr, 0x0002, 1200, ctypes.byref(res))
+    if not ok and ctypes.get_last_error() == _ERROR_TIMEOUT:
+        return ""
     return buf.value.strip()
 
 
@@ -809,10 +824,16 @@ def _post_msg(hwnd, msg: int, wp: int, lp: int) -> None:
 
 
 def _send_msg(hwnd, msg: int, wp: int, lp: int, timeout_ms: int = 1200):
-    """同步发消息但带超时，防止对方弹着模态框时把自己卡死；超时返回 None。"""
+    """同步发消息但带超时，防止对方弹着模态框时把自己卡死；只有真超时返回 None。
+
+    0 是合法返回值（比如 CB_GETCURSEL 选中第 0 项、WM_COMMAND 处理成功），不能当成超时。
+    """
     res = ctypes.c_ssize_t(0)
+    ctypes.set_last_error(0)
     ok = _user32.SendMessageTimeoutW(hwnd, msg, wp, lp, 0x0002, timeout_ms, ctypes.byref(res))
-    return res.value if ok else None
+    if not ok and ctypes.get_last_error() == _ERROR_TIMEOUT:
+        return None
+    return res.value
 
 
 def _combo_text(combo, index: int) -> str:
@@ -836,7 +857,12 @@ def _prepare_zadig_work() -> None:
     """在工作目录写 zadig.ini：列出全部设备、默认 WinUSB、静默装证书、装完退出。"""
     ZADIG_WORK.mkdir(parents=True, exist_ok=True)
     # 驱动文件放纯 ASCII 的 ProgramData 路径，避免中文用户名/路径在 SetupAPI 里的坑
-    drv_dir = r"C:\ProgramData\NOVA-GX85-Installer\zadig-driver".replace("\\", "\\\\")
+    # 注意：Zadig 的 ini 解析器不做反斜杠转义，这里写单反斜杠；目录先建好更稳
+    drv_dir = r"C:\ProgramData\NOVA-GX85-Installer\zadig-driver"
+    try:
+        Path(drv_dir).mkdir(parents=True, exist_ok=True)
+    except Exception:
+        pass
     ini = (
         "[general]\r\n"
         "advanced_mode = true\r\n"
@@ -924,10 +950,12 @@ def _zadig_install_candidate(proc, main, combo, idx: int) -> tuple:
     btn = _user32.GetDlgItem(main, _ZID_INSTALL) or 0
     _post_msg(main, _WM_COMMAND, (_BN_CLICKED << 16) | _ZID_INSTALL, btn)
     t_start = time.time()
-    deadline = t_start + 80
+    deadline = t_start + 150
     next_note = t_start + 15
     last_usb = 0.0
     ready = False
+    saw_success = False
+    failed = False
     while time.time() < deadline:
         for h in _zadig_windows(proc.pid):
             if h == main or _class_of(h) != "#32770":
@@ -935,12 +963,19 @@ def _zadig_install_candidate(proc, main, combo, idx: int) -> tuple:
             txt = _item_text(h, _ZID_NOTIFY_TEXT)
             if txt:
                 notes.append(txt)
+                low = txt.lower()
+                if "successfully" in low:
+                    saw_success = True
+                elif "fail" in low or "cancel" in low or "error" in low:
+                    failed = True
             _dismiss_zadig_dialog(h)
+        if failed:
+            break
         now = time.time()
         if now >= next_note:
             next_note = now + 15
             print(f"      ... 装驱动中（已等 {int(now - t_start)} 秒），请不要动相机和 USB 线")
-        if now - last_usb >= 1.5:
+        if now - last_usb >= (1.0 if saw_success else 2.0):
             last_usb = now
             st, _rows = usb_status()
             if st == "ready":
@@ -951,9 +986,11 @@ def _zadig_install_candidate(proc, main, combo, idx: int) -> tuple:
             ready = st == "ready"
             break
         time.sleep(0.25)
-    if not ready:
+    if not ready and not failed:
         st, _rows = usb_status()
         ready = st == "ready"
+    if failed:
+        return "failed", notes
     return ("installed" if ready else "failed"), notes
 
 
@@ -989,7 +1026,7 @@ def auto_install_driver() -> bool:
         print(f"  [X] 启动本地 Zadig 失败：{e}")
         return False
     try:
-        main, combo = _zadig_wait_main(proc, 15)
+        main, combo = _zadig_wait_main(proc, 20)
         if not main or not combo:
             print("  [X] Zadig 窗口或设备列表没有正常出现。")
             return False
@@ -1078,11 +1115,20 @@ def ensure_driver() -> bool:
                     t_state = now
                     next_note = now + 30
                     if is_admin():
-                        print("  正在自动装驱动：本地 Zadig 自动选 04DA:2370 并点 Install Driver，")
-                        print("  你不用操作，稍等几十秒...")
-                        if auto_install_driver():
+                        ok = False
+                        for attempt in (1, 2):
+                            if attempt == 1:
+                                print("  正在自动装驱动：本地 Zadig 自动选 04DA:2370 并点 Install Driver，")
+                                print("  你不用操作，稍等几十秒...")
+                            else:
+                                print("  自动装驱动没成功，1 秒后自动重试一次...")
+                                time.sleep(1.5)
+                            if auto_install_driver():
+                                ok = True
+                                break
+                        if ok:
                             continue    # 回到循环顶部确认 ready
-                        print("  [!] 自动装驱动没成功，改为手动兜底。")
+                        print("  [!] 自动装驱动两次都没成功，改为手动兜底。")
                     else:
                         print("  [!] 当前不是管理员，无法自动装驱动；请在 Zadig 里手动点。")
                 if not manual_shown:
