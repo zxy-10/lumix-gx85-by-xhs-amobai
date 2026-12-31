@@ -16,7 +16,9 @@
 Windows 装驱动必须管理员：流程开始会弹一次「用户账户控制」，点「是」后在新窗口继续。
 刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品；本助手只负责备齐文件、衔接驱动与最后写卡。
 不联网、不改上游成品、不删照片和 NOVA.CFG。
-高级参数：--menu（菜单）、--card-only（只写卡）、--logs（日志）、--help（帮助）。
+已装过旧版 NOVA 只想升级：双击 一键更新固件.bat（= --update），只替换 SD 卡上的固件文件，
+不刷机身、不连相机、不需要管理员，旧版文件先备份到卡内 NOVA-旧版备份\，NOVA.CFG 保留。
+高级参数：--menu（菜单）、--update（一键更新固件）、--card-only（只写卡）、--logs（日志）、--help（帮助）。
 """
 from __future__ import annotations
 
@@ -1847,6 +1849,132 @@ def run_card_only() -> bool:
     return True
 
 
+def _card_nova_state(root: Path, payload: list) -> dict:
+    """只读检查 SD 卡上现有 NOVA 文件：是否装过、旧版版本号、与 v5.13 的差异。"""
+    state = {"has_nova": False, "manifest_version": "", "same": 0, "differ": [], "missing": []}
+    try:
+        for mark in ("GX80LDR.BIN", "NOVA13.BIN", "NOVA12.BIN"):
+            if (root / mark).is_file():
+                state["has_nova"] = True
+                break
+    except OSError:
+        pass
+    mf = root / "NOVA-MANIFEST.json"
+    if mf.is_file():
+        try:
+            data = json.loads(mf.read_text(encoding="utf-8", errors="replace"))
+            ver = data.get("version")
+            if ver:
+                state["manifest_version"] = str(ver)
+        except Exception:
+            pass
+    for name, expected, _ in payload:
+        p = root / name
+        try:
+            if not p.is_file():
+                state["missing"].append(name)
+            elif sha256_file(p) == expected:
+                state["same"] += 1
+            else:
+                state["differ"].append(name)
+        except OSError:
+            state["differ"].append(name)
+    return state
+
+
+def _backup_card_files(root: Path, names: list, tag: str = "升级前旧版") -> Optional[Path]:
+    """把即将被覆盖的旧版 NOVA 文件移到 NOVA-旧版备份/<时间>-<tag>/，不删除。"""
+    existing = []
+    for n in names:
+        p = root / n
+        try:
+            if p.is_file():
+                existing.append(p)
+        except OSError:
+            pass
+    if not existing:
+        return None
+    bak = root / "NOVA-旧版备份" / (time.strftime("%Y%m%d-%H%M%S") + "-" + tag)
+    try:
+        bak.mkdir(parents=True, exist_ok=True)
+        for p in existing:
+            shutil.move(str(p), str(bak / p.name))
+        return bak
+    except OSError as e:
+        print(f"  [!] 备份旧版文件失败（不影响更新）：{e}")
+        return None
+
+
+def run_update() -> bool:
+    """已装过旧版 NOVA 的用户：只把 SD 卡上的固件文件更新到 v5.13（不刷机身、不连相机）。"""
+    _set_console_title("一键更新固件")
+    title(f"一键更新固件 · 升级到 NOVA {CARD_VERSION}")
+    print("  适用于：相机已经装过旧版 NOVA，只想升级到最新固件。")
+    print("  只替换 SD 卡上的固件文件：不刷机身、不连相机、不用管理员权限；")
+    print("  照片、视频、你自己的 LUT 和 NOVA.CFG 设置都不动；")
+    print("  旧版固件文件会先备份到卡内 NOVA-旧版备份\\，不删除。")
+    print("  注意：机身固件必须已经是 v1.3，且之前用完整流程装过 NOVA；")
+    print("        从没装过 NOVA（或机身还是 1.2）请改用 一键开始.bat。")
+    payload, problems = card_payload()
+    if problems:
+        print("\n  [X] 卡内文件检查未通过：")
+        for e in problems:
+            print("      - " + e)
+        print("      请重新完整下载仓库。")
+        return False
+    print(f"  [OK] {CARD_VERSION} 卡内 {len(payload)} 个文件与校验清单一致。")
+    card = wait_for_card("请把相机里那张 SD 卡插入电脑读卡器（不要格式化）。", timeout=180)
+    if card is None:
+        print("  [X] 没有 SD 卡，已退出。")
+        return False
+    root = Path(card["drive"])
+    st = _card_nova_state(root, payload)
+    total_n = len(payload)
+    if not st["differ"] and not st["missing"]:
+        print(f"  [OK] 这张卡上已经是 {CARD_VERSION}，{total_n}/{total_n} 个文件全部一致，无需更新。")
+        if safe_eject(card):
+            print("  [OK] SD 卡已安全弹出：拔下插回相机即可。")
+        else:
+            print("  [!] 请手动安全弹出 SD 卡，再插回相机。")
+        _set_console_title("已是最新")
+        return True
+    if st["has_nova"]:
+        ver = st["manifest_version"]
+        ver_txt = f"（版本 {ver}）" if ver else ""
+        print(f"  [OK] 检测到卡上是旧版 NOVA{ver_txt}：{st['same']} 个文件一致，"
+              f"{len(st['differ'])} 个需更新，{len(st['missing'])} 个需补写。")
+        if st["differ"]:
+            shown = "、".join(st["differ"][:8])
+            more = " 等" if len(st["differ"]) > 8 else ""
+            print(f"      需更新：{shown}{more}")
+    else:
+        print("  [!] 这张卡根目录没检测到 NOVA 文件（GX80LDR.BIN / NOVA13.BIN）。")
+        print("      机身从没装过 NOVA 时，只写卡是不会生效的——请改用 一键开始.bat 完整安装。")
+        print("      如果机身已装好 NOVA、只是换了张新卡，可以继续写卡。")
+        if ask("  仍要继续把 v5.13 写入这张卡吗？输入 YES 继续，直接回车取消：").upper() != "YES":
+            print("  已取消，没有写卡。")
+            return False
+    bak = _backup_card_files(root, st["differ"])
+    if bak is not None:
+        print(f"  旧版文件 {len(st['differ'])} 个已备份到 NOVA-旧版备份\\{bak.name}\\（未删除）")
+    if not write_card(card, payload):
+        return False
+    if safe_eject(card):
+        print("  [OK] SD 卡已安全弹出：拔下插回相机，开机即可。")
+    else:
+        print("  [!] 请手动安全弹出 SD 卡，再插回相机。")
+    bar = _paint("32;1", "=" * WIDTH)
+    print()
+    print(bar)
+    print(_paint("32;1", center(f"更新完成！已升级到 NOVA {CARD_VERSION}")))
+    print(center("插回 SD 卡 → 相机开机即可，机身固件不用重刷"))
+    print(center("如果开机还是旧版界面：确认插的是这张卡；从没装过 NOVA 请用 一键开始.bat"))
+    print(_paint("2", center(f"总用时 {elapsed_text()}")))
+    print(bar)
+    _set_console_title("更新完成")
+    return True
+
+
 def show_logs() -> None:
     title("日志与反馈")
     print(f"  助手日志：{HELPER_LOG_DIR}")
@@ -1899,7 +2027,7 @@ def menu() -> None:
     while True:
         print("\n  请选择要做的事：")
         print("    1  开始完整安装 / 重装 / 卸载（默认一条龙，推荐）")
-        print("    2  只写 SD 卡（以后升级 / 补写，不连相机）")
+        print("    2  更新固件 / 只写 SD 卡（已装旧版升级到 v5.13，或补写；不连相机）")
         print("    3  只解锁工程模式（刷机前一次性，不刷机不写卡）")
         print("    4  查看排障日志")
         print("    0  退出")
@@ -1934,6 +2062,8 @@ def menu() -> None:
 USAGE = """用法（一般直接双击 一键开始.bat 即可）：
 
   一键开始.bat              一键完整流程（推荐）：体检 → 装驱动 → 解锁工程模式 → 刷机身 → 写卡
+  一键更新固件.bat          已装旧版 NOVA：只把 SD 卡上的固件文件更新到 v5.13（不刷机身、不连相机、不需管理员）
+  一键开始.bat --update     同上（一键更新固件）
   一键开始.bat --card-only  只写 v5.13 到 SD 卡（升级 / 补写，不连相机、不需管理员）
   一键开始.bat --unlock     只解锁工程模式（刷机前一次性，不刷机不写卡）
   一键开始.bat --menu       高级菜单
@@ -1954,6 +2084,9 @@ def main() -> None:
     try:
         if "--menu" in args:
             menu()
+        elif "--update" in args:
+            run_update()
+            pause()
         elif "--card-only" in args:
             run_card_only()
             pause()
