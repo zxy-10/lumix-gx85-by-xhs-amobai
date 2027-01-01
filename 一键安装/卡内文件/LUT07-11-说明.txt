@@ -12,8 +12,8 @@ LUT11.GX3 -> 理光正片 -> RicohPos  -> 理光正片.cube
 - GX3 头部的 name 字段只有 10 字节，保留 ASCII 名（FujiCC 等）；
 - NOVA 绘制 LUT 名时会经过 tr() 翻译，中文语言包中已加入这 5 条译文；
 - 中文界面显示中文名；英文相机界面显示英文名。其余语言已移除并统一显示中文；
-8974ab9cf9257ac50bf9a0c77233c5d764e0c5e2  NOVAZH.BIN  (721,442 B)
-  如果只拷 LUT、不更新语言包，则仍显示英文名。
+（卡根只需 NOVAZH2.BIN；v1.3 不再使用 NOVAZH.BIN。）
+  如果只拷 LUT、不更新语言包（NOVAZH2.BIN），则仍显示英文名。
 - 本轮仅翻译 Live LUT 列表里实际显示的条目（卡 LUT01..11、V-Log to 709、
   2 个 V-Log LUT）；胶片架（Film）名称不翻译，保持英文。
 - 已从 Live LUT 列表移除 Fuji FP、Polaroid、X-T3 系列；完整对照见
@@ -35,6 +35,5 @@ c9ee8fdfbba088887c8614a1041086063366f523  LUT09.GX3
 9c6006604fc544df8166073424d2e5d7fcf0fb5d  LUT10.GX3
 96cdc652d120ce8d39c0c7ad545c5865d64980ab  LUT11.GX3
 
-SHA1（更新后的中文语言包）：
-8974ab9cf9257ac50bf9a0c77233c5d764e0c5e2  NOVAZH.BIN  (721,442 B)
-8c80663db708b9501434f2a47db691358ebf7c77  NOVAZH2.BIN (259,242 B)
+SHA1（当前中文语言包，v5.38 发布时的 NOVAZH2.BIN）：
+b4b8bb7aacc1759c608e2901b219d6241ff1cc45  NOVAZH2.BIN (272,386 B)

@@ -1,0 +1,185 @@
+NOVA b527 v5.38 发布说明（2027-01-01）
+=======================================
+适用：LUMIX GX80 / GX85 / GX7 Mark II，v1.3 only。
+当前：v5.38，已写入 G: 58C1-0C1D（2027-01-01 14:07:44；独立回读 14:07:56；写前 v5.37）；上一版发布包 v5.14（2026-12-31）。
+用户真机反馈：2027-01-01 确认 v5.38 连续快速切换“不卡顿了”。除该点外未逐项真机回归。
+说明：本文件以 v5.38 为重点；v5.15–v5.38 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见上一版 v5.14 发布包。
+
+
+================================================================
+v5.38 — 人手快速连点自适应 burst 合并（2027-01-01；已写卡）
+================================================================
+用户反馈：v5.37 写卡后“还是偶尔出现堆积爆发卡顿”；用户随后确认 v5.38“不卡顿了”。
+
+根因（v5.37 后剩余）：
+  - v5.37 修好了 look_t0 无符号下溢（静默窗在按下同 tick 失效）和按住 repeat（松手前不 flush）。
+  - 但固定 100 ms 单步静默窗只合并 <100 ms 的按键； host 节奏探针显示 132/165/198/231/264/297/330/363 ms 间隔的 10 连点全部 10 步 = 10 次 apply。人手快速连点通常就在 130–330 ms 一拍；apply 慢于下一拍时，按键在阻塞期间排队，返回后逐帧弹出 -> “堆积爆发”。
+  - 这是调度问题，不是胶片/LUT 数据、apply 内容或相机原生功能的问题。
+
+修复（code main c62db57，v5.38 final，含初版 8c9241a；仅 src/feat.c）：
+  - 保留 LOOK_QUIET_MS 100 ms 作为孤立单点响应（距上次按键 >400 ms）。
+  - look_arm() 增加 look_last_arm / look_burst / look_burst_q：下一步距上一拍 ≤400 ms 进入 burst，burst quiet = 上一拍间隔 + 60 ms（下限 160、上限 400 ms）。
+  - feat_tick() 在 burst 时使用 look_burst_q；仍要求 elapsed 为有符号（v5.37）且 !nova_held_arrows()（v5.37）；离开预览/菜单关闭的强制提交不变。
+  - feat_reset_all() 清零三个状态；apply、base 缓存校验（v5.36）、半透明黑底（v5.36）、布局/字体/数据包均不改。
+  - 行为：连续连点的下一拍总在窗口内，手停后一次提交；间隔 >400 ms 自动回单步 100 ms。
+
+host 探针（work/v538-probes/VERIFY.txt；33 ms 帧；卡 fixture look=50/lut=75；10 连点）：
+  间隔          v5.37 旧      v5.38 新
+  66 / 99 ms    1             1（burst quiet 160）
+  132 ms        10            2（首拍 100 + 最终 burst quiet 192）
+  165 ms        10            2（225）
+  198 ms        10            2（258）
+  231 ms        10            2（291）
+  264 ms        10            2（324）
+  297 ms        10            2（357）
+  330 ms        10            2（390）
+  363 ms        10            2（400）
+  396 ms        未测          2（400）
+  429 ms        未测          10（burst=0，单步 100/步）
+  693 ms 孤立单点（两步）       新 2 次，每次 quiet=100、diff=132；旧同样各 1 次
+  说明：旧版实测只到 363 ms；396 ms 旧版未跑（“旧 10 次”只适用于实测的 132–363 ms）；429 ms 为单步。
+  首拍若 100 ms 内没有第二拍会先按单点提交一次，所以 10 连点通常 2 次（首拍+最终），不是 1 次；关键是不再每拍都起阻塞 apply。
+
+构建/测试（clean code c62db57；当前 HEAD 2990304 仅 AGENTS.md 文档 1 行替换）：
+  - work/v538-build.log：0 warnings；mkv13 627/0 unresolved；work/v538-verify.log：PASS。
+  - NOVA13 577,872 B / SHA1 b51b7644cdccf5bed24324f64e4af04cc6964c89 / SHA256 876e2813bc14f5fd4ddc65f44a3718086ad4ec15934dc94ac76594dd1ad81061
+  - _end 0x9019fc；free 36,356 B；gcap 9,536 B（门槛 8,192，余量 1,344）；far_free 960 B；CN 预取池 15,360 B。
+  - 相对 v5.37：NOVA13 +304 B（577,568→577,872）；_end +384 B（0x90187c→0x9019fc）；free/gcap −384 B（36,740→36,356 / 9,920→9,536）。NOVAZH2/NOVALUTS/IDX 未变。
+  - host 动效 22/22（既有套件，不覆盖 burst）；host 回归 22/22 ×2 deterministic（HEAD c62db57、dirty False）；CN 探针 PASS；键盘 fuzz 120 seeds 0 stale。
+  - 写卡：2027-01-01 14:07:44 写入 G: 58C1-0C1D；写前 v5.37；23 根完整备份 work/v538-card-write-G-58C10C1D/backup-before/；仅 NOVA13 + SHA1SUMS.TXT（531 B 59223626b79892424a88085f8ec2745a3a2a99cd）+ SHA256SUMS.txt（771 B b08f36d3e3bb20457359db3aac12c19c39b8f3f9）改变；20 非目标逐字节未变；清单 10/10；无 TMP/NOVA.NEW；独立回读 14:07:56 PASS（23 项）。写前 NOVA.CFG 1,503 B c5f96e3d…（look=48/theme=6/theme_ver=1/lut=75/vq=2/mp4boot=1）与 RUN 6380393b… 保留。
+  - 写卡记录：研究报告/v538-write-record-G-58C10C1D.md；审计：v538-rapid-tap-burst.md；发布前四部门审计：v538-department-audit.md。
+
+取舍：
+  - 快速连点停手后最终画面延迟约 160–400 ms（按最后节奏）；>400 ms 慢连点不合并；首拍仍可先应用一次以保留单点 100 ms 响应。
+  - 相机端 apply 实际毫秒数 host 不能测；但 apply 次数从 10 次降到 2 次、且不再每拍触发，是可直接验证的调度差异。用户真机已确认不卡顿。
+
+
+================================================================
+v5.37 — 静默窗无符号下溢修复 + 按住方向键松手后一次提交
+================================================================
+用户反馈：“连续快速切换时还是卡顿，按键堆积到一起爆发”。
+根因：
+  - fw.c 主循环在行 759 采样 now，之后才在 menu_key() 里 look_arm() 用 p_ticks() 记 look_t0；look_t0 可合法地比 now 新 1 ms 以上。
+  - 旧 (u32)(now - look_t0) >= 100 在 look_t0 > now 时下溢为 4,294,967,295 → 静默窗在按下的同一 tick 立即失效、同步阻塞 apply；阻塞期间按键排队后爆发。
+  - 100 ms 静默窗只比约 90 ms 按键 repeat 高 ~10 ms；repeat 抖动也可能中途 apply。grain_dirty 的 600 ms 比较同样下溢。
+修复：
+  - feat.c 两处 elapsed 改 (int)(now - look_t0) 有符号比较；静默条件加 !nova_held_arrows()（按住方向键不 flush，松手后一次；look_leave/菜单关闭强制提交不变）；100 ms 常量未改。
+  - fw.c/feat.h 新增 nova_held_arrows() = S.raw_keys & (K_UP|K_DOWN|K_LEFT|K_RIGHT)；host stub 默认 0（SIM_HELD_ARROWS 可覆盖），QA host-patches 同步。
+验证（work/v537-probes/latency-underflow/，host 模拟 fw 顺序 + SIM_NOW_LAG=1，让 now 比 look_t0 旧 1 ms）：
+  - 10 步×99 ms：旧 10 次 FLUSH（diff_u32=4294967295）→ 新 1 次（diff_s32=132）；12 步×33 ms：旧 12 → 新 1；按住 6 步：旧 6 → 新 1（HELD-WAIT 8 帧后松手提交）。
+  - v5.37 写卡：2027-01-01 13:58:10–13:58:11；写前 v5.36；NOVA13 577,568 B / SHA1 176ec10d… / SHA256 23d0eab4…；free 36,740、gcap 9,920；独立回读 13:58:18。
+  - 仍偶发连点堆积 → 由 v5.38 的自适应 burst 解决（见上）。
+
+
+================================================================
+v5.36 — 预览首步完整 base 安装消除 + 半透明黑背景恢复
+================================================================
+用户反馈：“lut胶片预览切换时还是偶尔出现迟钝卡顿，按一下方向键切换，将近半秒才执行，但是是偶尔出现的，另外能不能把背景改回半透明的黑色，尽量保持流畅”。
+根因：
+  - 菜单关闭（!open）时 feat_tick 每帧清空 base_lutfilm/base_sig_ok；重开预览后若光标就是当前胶片，entry 不 apply；第一下方向键 base_sig_same() 为假 → 完整 base 安装（45 行恢复 + 45 行 curve + 色族 + refresh；历史卡顿源），之后才 fast。LUT 预览有胶片时首步 film_fast=0/table_only=0 同样 full。只在每次重开预览第一步 → “偶尔”。
+修复：
+  - 保留缓存，用 pstyle_nova_base_intact()（pstyle.c/h）校验 style 0..6 的 24 个 Photo Style 行 PS_A 指针仍 == NOVA cbuf；base_cache_ok() 在 base_sig_same()/look_flush() 早退/feat_lut_select() film_fast 前调用；失效则清缓存走完整恢复；完整 apply/reset 维护状态（base_needs_check）。host stub NOVA_SIM_BASE_DIRTY=1 强制失效。
+  - menu.c 恢复 compact 胶片/LUT 面板 v5.25 半透明黑底 RGBA(8,12,20,196)（仅面板底板；选中行/ON-OFF 仍线框）；gfx.c/h 新增 g_fill_empty() 在已清空 band 直写预乘字，与 g_fill 像素一致（无逐像素 blend）。选中行/ON-OFF 填充不复原。
+验证：
+  - 探针（work/v536-probes/latency/）：v5.35 胶片第一 D LOOK full + base-install，第二 D fast；v5.36 第一 D BASECHECK intact=1 → LOOK fast；LUT 首步 v5.35 table_only=0→full、v5.36 table_only=1；NOVA_SIM_BASE_DIRTY=1 回退 full。
+  - 背景：g_fill/g_fill_empty 截图 bbox None；host %1000×6 交错 film 0.469→0.467 ms（−0.4%）、LUT 0.448→0.456 ms（+1.8%）。
+  - 写卡 2027-01-01 13:47:03–13:47:05；写前 v5.35；NOVA13 577,544 B / SHA1 e218f0ed…；free 36,740、gcap 9,920；独立回读 13:47:14。
+
+
+================================================================
+v5.35 — compact 静默窗 140→100 ms
+================================================================
+用户要求：“compact 画面最多 140 ms 静默后追上能不能时间改短点”。
+  - LOOK_QUIET_MS 140→100（仍 > 约 90 ms 的按键 repeat，保持按住合并；单步 host apply 提前约 33 ms）；100 ms 只比 repeat 高 ~10 ms，若真机抖动大可回 110–120。
+  - 同轮澄清胶囊：不使用胶片/LUT 不显示；有胶片/LUT（或 Tone/SSCAN）时原本淡入后常驻；未加“相机风格”兜底；胶囊代码未改。
+  - 写卡 2027-01-01 13:24:23–13:24:25；写前 v5.34；NOVA13 575,416 B / SHA1 6d985f70…；独立回读 13:24:34。
+
+
+================================================================
+v5.34 — 同类 stale / 延迟 apply 全面审计修复
+================================================================
+用户：“完成后检查有没有类似的bug，然后修复写卡”。
+  - menu.c：compact↔全页/picker/confirm/adj/触摸↔键盘转换全屏；toast-only 分支补行数/LUT 不透明度/cfg.look/lut_shown/touch/pressed 和 toast 过期首帧；IT_ACTION/COMPARE/help/内联基切换/主题等无 val 变化动作强制全屏；LUT 列/提示进脏区；全页 LUT base 副标题用正确 cfg。
+  - feat.c：boot/video guard 不再丢 pending LUT；直接 feat_apply_look 更新 last_flush_* 缓存；film/LUT pending 分开保存不互相覆盖；look_leave 粘住一个 tick；全页 Live LUT SET 仍按设计等菜单关闭 apply（只修显示）；pages/grain 计时观察项未改。
+  - 审计：键盘 fuzz 420 seeds 0 stale；触摸 fuzz 200 seeds 0 stale（12 个 host-sim access violation 在旧 v5.33 同样存在）；两个独立审计复现项均修复复放。
+  - 写卡 2027-01-01 13:08:27–13:08:28；写前 v5.32；NOVA13 575,416 B / SHA1 a38edeb6…；独立回读 13:08:37。
+
+
+================================================================
+v5.33 — compact 预览纯 trailing 防抖 + 胶卷架 MENU 去 toast/4-band 脏区
+================================================================
+用户：“胶片预览快速切换还是卡顿，按键堆积到一起触发，胶卷架页面快速单击menu装载/卸下胶卷也是一样的卡顿”。
+  - compact 预览删 leading/settle/burst，改纯 trailing LOOK_QUIET_MS 140（首步不 apply；离开 compact 下一 tick 提交）；grain 600 ms 逻辑保留。
+  - 胶卷架卸下不再 toast（徽标消失+SET 提示“载入”）；SC_SHELF 静止/非触摸/无动画分支 4-band 脏区（bands 6..9），触摸/光标/分组仍全屏；补 m_last_toast/touch_mode/group/n 守卫。
+  - 快切 18 步 apply 3→2、99 ms 3→2、LUT 10 步 2→1、165 ms 慢步 7→7；6 连 MENU toast 24→0 帧、stale 6→0。
+  - host 动效 22/22（新增预览 dirty 等）；未真机。
+
+
+================================================================
+v5.32 — NOVA 主页去掉顶部状态条，6 板块加高
+================================================================
+用户：“去掉nova主页面顶部的一整条nova字母，以及百分比电量，lut/胶片名称，让主页面6板块充分利用空间”。
+  - SC_HOME 删除 status_home()/draw_home() 调用（NOVA 字标、百分比电量、时钟/电池/LUT/胶片名整条去掉）；HOME_TOP 56→8，HOME_BOT 440；6 板块吃满 48 px；其他页顶栏仍在。
+  - NOVA13 575,232 B，free 39,172、gcap 12,352；写卡 2027-01-01 12:13:47–12:13:48（写前 v5.30）；未真机。
+
+
+================================================================
+v5.30–v5.31 — compact 预览脏区/预热/收窄
+================================================================
+  - v5.30：compact 脏区修复、连拨 trailing-only、首次预热批量读、清理；底栏 4 个箭头/方块保持原样；写卡 2027-01-01 03:35:17–18。
+  - v5.31：compact 胶片/LUT 面板 PK_W 236→208 px，给右侧取景多 28 px；最长片名/LUT 名保持完整；**v5.31 未单独写卡**（03:53 由 v5.32 直接取代并写入）。
+
+
+================================================================
+v5.25–v5.29 — 无框化/线条框/渐变字/精简
+================================================================
+  - v5.25：无框化轻量界面（去装饰框），写卡 2027-01-01 01:43:11–12；为后续 v5.26 预览样式基线。
+  - v5.26–v5.26.5：compact 预览从半透明底改为线条框；青蓝/暖砂配色、渐变字、gcap 回收；v5.26.4 写卡 02:14。
+  - v5.27：预览青→紫→蜜桃逐行垂直渐变字（单次绘制）；写卡 02:43:02–04。
+  - v5.28：compact 预览期间暂停 stills 颗粒（grain_menu_tick 任意菜单打开都 pause），消除切到带 grain=1 胶片后 600 ms 的延迟重装；未单独写卡（并入 v5.29）。
+  - v5.29：预览底栏单行、选中行去左亮条、预览 chrome 清理、无用小参数删除、赞赏码位图无损压缩；写卡 03:09:21–23。
+
+
+================================================================
+v5.15–v5.24 — 删除 LUMIX、预览预热、UI 探索与全方角
+================================================================
+  - v5.15：真正删除 LUMIX 分类与 12 个 tone-only 内置 look（filmdb 70→58、looks 70→58；NOVALUTS/LUT/NOVAZH2 不动）；旧配置迁移：look 59..70→0，收藏位清除，自定义 LOOK 71..82→59..70；相机 Photo Style/L.Monochrome D/Live LUT/V-Log 保持。host 测试含迁移矩阵。
+  - v5.16：恢复预览预热（DISP/Try live 入口也预热）+ 用释放的 RAM 扩中文字形池/表缓存（CN_POOLB 现在 15,360 B，table cache 等）；写卡 2026-12-31 22:02:16–17。
+  - v5.17：UI 美化（编辑式说明面板/修改点/精简页头）；写卡 DD20-814C；后续面板被 v5.18 回退。
+  - v5.18：重型视觉刷新（图标圆底/强调头/LUT 卡）→ 用户真机报告严重刷新变慢；v5.19 撤回重型装饰、恢复轻量菜单（未写卡）；v5.20 线条化清理（去圆底、1px 结构线）写入 DD20-814C；v5.21 g_rframe 方角化+删整块边框扫描（未写卡）；v5.22 全方角（g_rrect 直通 g_fill，删圆角栅格，全 UI 方角）写入 DD20 与 58C1；v5.23 六板块首屏字形空闲预取（写 DD20）；v5.24 初始选中行选项也预热、池扩 16,000 B（写 58C1，用户真机反馈预览又卡，随后回退 v5.23）。
+  - 说明：v5.18、v5.24 的改动后续被撤销/回退；v5.25 起基于回退后的轻量基线继续。v5.15–v5.24 的详细报告与写卡记录在 研究报告/。
+
+
+================================================================
+v5.14（上一版发布包；本包不重复其完整发布说明）
+================================================================
+  - v5.14（2026-12-31）：只从 NOVA 胶卷页移除 LUMIX 分类（v5.15 进一步彻底删除分类+12 个 look）；NOVA13 579,972 B / SHA1 4fb99637…；写卡 G: 58C1-0C1D 21:03:59–21:04:00（写前 v5.13）；上一版发布包 132 文件。
+  - 从 v5.14 到 v5.38，卡内只有 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt 三个文件变化；NOVAZH2 272,386 B（b4b8bb7a…）、NOVALUTS 159,272 B（e307c3d5…）、NOVALUTS.IDX 1,448 B（e48a9b4b…）、LUT01–11、GX80LDR、SHUTTER 等 18 个文件逐字节未变。
+  - v5.14 及更早（v5.13/v5.12/…/v4.61）的完整报告、写卡记录、预览与发布说明，可从 v5.14 发布包与 研究报告/ 历史文件查阅。
+
+
+================================================================
+发布前分部门审计与已知遗留（详见 研究报告/v538-department-audit.md）
+================================================================
+  - 核心：未发现 High 破坏性/错状态 bug；3 个 Medium 边界未改已写卡代码，留待下一版：
+      M1 无胶片 Live LUT 的 table-only 第一分支未被 base 校验失败阻挡（既有 v5.35 已存在，条件性）；
+      M2 burst 在 363–400 ms 档位抖动余量小，间隔忽长忽短可能提前 flush；
+      M3 look_last_arm/look_burst 跨 preview/全屏菜单残留，400 ms 内重进预览的首步可能多等。
+      另 L2 base 校验只查 PS_A 指针（不查 family/B/C/D/内容），原生 Photo Style 改写后的边界需真机回归。
+  - UI：未发现 High/Medium 产品 bug；g_fill_empty 只在清零后的 compact band 用；footer(288..320) 静态为维护假设；仓库旧 host/sim.c 仅历史，测试以 work/nova-team/tools/host-patches 为准。
+  - 数据/文档：已修正 v5.38 对 v5.37 的增量（NOVA13 +304 B、free/gcap −384 B，不是 +80/−192）；已限定 396 ms 旧版未测；包内 LUT07-11-说明.txt 更新语言包哈希；清单保持 LF 531/771 B 与卡一致；源码 zip 以 git ls-files 235 项生成（无缓存/个人文件）。
+  - 发布包不含 NOVA.CFG/RUN/NEW/NOVA12/NOVACS；用户设置需自行保留；卡上仅 v5.38 固件+清单+写前备份记录；当前卡 CFG/RUN 保留。
+  - 真机：用户确认 v5.38 连续快切不卡顿；其余未逐项真机回归。发布包/文档不把 host 测试写成真机验证。
+  - 源码树旧文档（USER_GUIDE_CN v1.2 描述、TEAM.md 本地路径、tools/film800t.py 桌面路径等）为历史债，不影响本次发布包使用；以包根三份文档为准。
+
+报告与证据索引：
+  研究报告/v538-rapid-tap-burst.md           v5.38 自适应 burst 根因/实现/节奏探针表
+  研究报告/v538-write-record-G-58C10C1D.md   v5.38 写卡记录与回读
+  研究报告/v538-department-audit.md          本次四部门发布前审计（核心/UI/数据/构建发布）
+  研究报告/v537-quiet-underflow-held-release.md、v537-write-record-G-58C10C1D.md
+  研究报告/v536-preview-base-cache-backdrop.md、v536-write-record-G-58C10C1D.md
+  研究报告/v535-quiet-100ms.md、v535-write-record-G-58C10C1D.md
+  研究报告/v534-audit-fixes.md、v534-write-record-G-58C10C1D.md
+  研究报告/v533-preview-shelf-smooth.md 以及 v515–v532 各审计与写卡记录
+  研究报告/v514-film-lumix-shelf.md 及 v514 包 60 篇历史报告（至 v4.61）
+  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张
