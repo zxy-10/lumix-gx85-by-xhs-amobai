@@ -1,9 +1,49 @@
-NOVA b527 v5.38 发布说明（2027-01-01）
+NOVA b527 v5.39 发布说明（2027-01-01）
 =======================================
 适用：LUMIX GX80 / GX85 / GX7 Mark II，v1.3 only。
-当前：v5.38，已写入 G: 58C1-0C1D（2027-01-01 14:07:44；独立回读 14:07:56；写前 v5.37）；上一版发布包 v5.14（2026-12-31）。
-用户真机反馈：2027-01-01 确认 v5.38 连续快速切换“不卡顿了”。除该点外未逐项真机回归。
-说明：本文件以 v5.38 为重点；v5.15–v5.38 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见上一版 v5.14 发布包。
+当前：v5.39，已写入 G: 58C1-0C1D（2027-01-01 16:27:38–16:27:40；独立回读 16:28:13 通过 40/40；写前 v5.38）；上一版发布包 v5.38（2027-01-01；191 文件）。
+真机反馈：v5.38 曾由用户确认连续快速切换“不卡顿”；**v5.39 尚未真机验证**。除 v5.38 该点外未逐项真机回归。
+说明：本文件以 v5.39 为重点；v5.15–v5.39 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见 v5.14 发布包。
+
+================================================================
+v5.39 — 每个胶卷的全部 Fine-tune 项独立（2027-01-01；已写卡）
+================================================================
+用户需求：“每个胶卷的全部微调效果能不能改成独立的，比如我第一个胶卷用了电影卷光晕，更换其他胶卷时不能把上一个胶卷的微调效果搬过去”。
+
+根因：
+  - b194 的 per-film look_tune 只有 30 个 int：Strength / variant / colour / WB warmth+tint / 6 个 tone / 16 个 colour mixer / grain / legacy texture。
+  - Halation 5 项（开关、强度、范围、扩散、颜色）、HDF diffusion、Colour grain、Grain tone、Date stamp 3 项仍存在全局 g9g 变量中；胶片 A 开电影卷光晕后切 B，B 会继承。
+
+实现（code main 131ae0f2b3c513c10d8e21d9ca1202fe91068a97；父 2990304；仅 src/feat.c、src/feat.h）：
+  - look_tune 改为 41 个 signed char 字段：原 30 项 + chroma, grain_neg, hdf, hal, hal_amt, hal_range, hal_diff, hal_col, stamp, stamp_col, stamp_fmt；全部范围落在 signed char（-128..127）。LTUNE_DEF 新增默认：hal_amt/rng/diff=1、hal_col=1（Red-orange），其余 0；LTUNE_LIM[41] + 静态断言。
+  - ltune_from_cfg()/ltune_to_cfg() 纳入全部 11 项；feat_look_set() 原有保存/加载流自动切到目标胶卷自己的记录。grain_apply() 的 install key 已含 hal/hdf/chroma/grain_neg；Halation 子参数与日期颜色/格式在 JPEG 处理时读全局，不需要重装 hook。
+  - 无胶片/纯 LUT 槽 ltune[0] 现在也持久化为 looktune.0（serializer 从 i=0；parser 允许 idx=0）；胶片↔无胶片互不继承，跨重启保留。
+  - 旧配置：looktune.<idx> 逗号格式不变；旧 30 值记录可读；只有恰好 30 值才算旧布局（ltune_legacy）。当前 cfg.look 的旧记录继承平坦 cfg 的新 11 项（保留升级前画面）；其它旧胶卷保留旧 30 项，新 11 项保持默认。cfgreg<7 的旧 LOOK ID 71..82→59..70 同步搬 legacy 标记；旧 halation=0..3 迁移先于继承。
+  - 遗留 texture（旧 per-film 第 30 字段，b442 后已是全局 Video 项）在解析/保存时强制 0，避免旧全局 texture=1 让每个访问过的胶卷都写一条伪“非默认”记录；只有 tex=1 的旧伪记录归并回默认，不丢真实微调。
+  - 若文件 look 非 0 但解析后被拒/迁移为 0（缺卡 LOOK、旧 LUMIX ID、V-Log 冲突）：有持久化 looktune.0 则加载它，否则保留旧 adopt-flat 规则；不拿那个胶卷的平坦值覆盖无胶片槽。
+  - 35 值等被截断的记录不再误判成旧 30 值记录（不会把平坦新字段整体继承）。
+  - 未改 v5.38 的 burst 调度、半透明黑底、UI 行/字符串/布局/字体、数据包或相机原生功能。
+
+行为：
+  - 胶片 A 开电影卷光晕、HDF、色粒、颗粒 Tone 或日期印章后切 B：B 用自己的记录（未调过则默认，无 A 的效果）；切回 A 恢复 A 的全部 41 项。
+  - 未调过的胶卷保持默认；无胶片/纯 LUT 是独立槽，有自己的微调并可跨重启保存。
+  - Date stamp/颜色/格式也按胶卷（Fine-tune 页除 Look 选择外全项 per-film）；Look 选择本身、Video 的 texture 仍是全局项。
+  - 旧配置升级：仅当前胶卷继承旧平坦新字段；其它旧胶卷新字段从默认开始。之前若给某卷单独用过光晕，升级后请在该卷重新设置一次。
+
+构建/测试（clean code 131ae0f；-Werror -Wall、mkv13 627/0 unresolved、verify PASS）：
+  - NOVA13 580,800 B / SHA1 185948aeb2baf4ebeb8b6b30121f343526914b6b / SHA256 53ec20be6d38068c4cd1f704f167ba85b882591d0ffbfb5788bd15d73a0f1a0c
+  - SHA1SUMS.TXT 531 B / SHA1 096c96d5cdbdfcd1fab25c5645a65eafe6dfadb0；SHA256SUMS.txt 771 B / SHA1 da8894ba9291d32ac1b2e2c258bcc6285825fdbe（LF，10/10）。
+  - _end 0x900b7c；free 40,068 B（门槛 30,000）；gcap 13,248 B（门槛 8,192，余量 5,056）；far_free 960 B；CN 预取池 15,360 B。
+  - 相对 v5.38：NOVA13 +2,928 B（577,872→580,800）；_end −0xE80（3,712 B）；free/gcap +3,712 B（36,356→40,068 / 9,536→13,248）。look_tune 10,080→3,444 B + ltune_legacy 84 B（BSS 净省约 6.5 KB，代码约 +2.9 KB）。NOVAZH2/NOVALUTS/IDX 未变。
+  - host 回归 22/22 ×2 deterministic（HEAD 131ae0f、dirty False）；host 动效 22/22（沿用 v5.38 截图 baseline）；fine-tune 专项探针 80/80 PASS（work/v539-probes/VERIFY.txt；报告 v539-per-film-finetune.md）。
+  - 未重跑 CN 字形探针/键盘 fuzz：无 UI 字符串/布局/输入变更；CN need 未变，gcap 9,536→13,248、free 36,356→40,068。
+  - 写卡：16:27:38–16:27:40 写入 G: 58C1-0C1D；写前 v5.38；24 根完整备份 work/v539-card-write-G-58C10C1D/backup-before/（含 CFG 1,562 B f8bcd96f… look=0、RUN 6380393b…、相机待保存 NOVA.NEW 1,563 B fc889ca4… look=51，三者原样保留、未合并/未删除）；仅 NOVA13/SHA1SUMS/SHA256SUMS 变化；21 非目标逐字节未变；独立回读 16:28:13 40/40 PASS。打包时 G: 未挂载。
+  - 写卡记录：v539-write-record-G-58C10C1D.md；审计：v539-per-film-finetune.md。
+
+取舍/限制：
+  - NOVA_SCRATCH 6144 B：41 值行最长约 150 B，约 29 条满长或 40 余条典型记录；超过时后面 looktune.* 不写入（既有容量限制，不会越界；旧 30-int 也受同限）。实测 23 条全非默认记录、CFG 3,528 B 正常。
+  - 自定义卡 LOOKnn.GXL（ID 59..70）的 grain/色粒/颗粒Tone/日期印章仍受旧 fine_active 限制（Halation/HDF 可用）；当前卡无此文件，不影响内置 58 胶卷。
+  - 未真机；v5.38 审计遗留（M1/M2/M3/L2）未改，详见后文与 v538-department-audit.md。
 
 
 ================================================================
@@ -150,36 +190,38 @@ v5.15–v5.24 — 删除 LUMIX、预览预热、UI 探索与全方角
   - 说明：v5.18、v5.24 的改动后续被撤销/回退；v5.25 起基于回退后的轻量基线继续。v5.15–v5.24 的详细报告与写卡记录在 研究报告/。
 
 
+
+
 ================================================================
-v5.14（上一版发布包；本包不重复其完整发布说明）
+v5.14（更早的发布包；本包不重复其完整发布说明）
 ================================================================
-  - v5.14（2026-12-31）：只从 NOVA 胶卷页移除 LUMIX 分类（v5.15 进一步彻底删除分类+12 个 look）；NOVA13 579,972 B / SHA1 4fb99637…；写卡 G: 58C1-0C1D 21:03:59–21:04:00（写前 v5.13）；上一版发布包 132 文件。
-  - 从 v5.14 到 v5.38，卡内只有 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt 三个文件变化；NOVAZH2 272,386 B（b4b8bb7a…）、NOVALUTS 159,272 B（e307c3d5…）、NOVALUTS.IDX 1,448 B（e48a9b4b…）、LUT01–11、GX80LDR、SHUTTER 等 18 个文件逐字节未变。
+  - v5.14（2026-12-31）：只从 NOVA 胶卷页移除 LUMIX 分类（v5.15 进一步彻底删除分类+12 个 look）；NOVA13 579,972 B / SHA1 4fb99637…；写卡 G: 58C1-0C1D 21:03:59–21:04:00（写前 v5.13）；当时发布包 132 文件。
+  - 从 v5.14 到 v5.39，卡内只有 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt 三个文件变化；NOVAZH2 272,386 B（b4b8bb7a…）、NOVALUTS 159,272 B（e307c3d5…）、NOVALUTS.IDX 1,448 B（e48a9b4b…）、LUT01–11、GX80LDR、SHUTTER 等 18 个文件逐字节未变。
   - v5.14 及更早（v5.13/v5.12/…/v4.61）的完整报告、写卡记录、预览与发布说明，可从 v5.14 发布包与 研究报告/ 历史文件查阅。
 
 
-================================================================
-发布前分部门审计与已知遗留（详见 研究报告/v538-department-audit.md）
-================================================================
-  - 核心：未发现 High 破坏性/错状态 bug；3 个 Medium 边界未改已写卡代码，留待下一版：
-      M1 无胶片 Live LUT 的 table-only 第一分支未被 base 校验失败阻挡（既有 v5.35 已存在，条件性）；
-      M2 burst 在 363–400 ms 档位抖动余量小，间隔忽长忽短可能提前 flush；
-      M3 look_last_arm/look_burst 跨 preview/全屏菜单残留，400 ms 内重进预览的首步可能多等。
-      另 L2 base 校验只查 PS_A 指针（不查 family/B/C/D/内容），原生 Photo Style 改写后的边界需真机回归。
-  - UI：未发现 High/Medium 产品 bug；g_fill_empty 只在清零后的 compact band 用；footer(288..320) 静态为维护假设；仓库旧 host/sim.c 仅历史，测试以 work/nova-team/tools/host-patches 为准。
-  - 数据/文档：已修正 v5.38 对 v5.37 的增量（NOVA13 +304 B、free/gcap −384 B，不是 +80/−192）；已限定 396 ms 旧版未测；包内 LUT07-11-说明.txt 更新语言包哈希；清单保持 LF 531/771 B 与卡一致；源码 zip 以 git ls-files 235 项生成（无缓存/个人文件）。
-  - 发布包不含 NOVA.CFG/RUN/NEW/NOVA12/NOVACS；用户设置需自行保留；卡上仅 v5.38 固件+清单+写前备份记录；当前卡 CFG/RUN 保留。
-  - 真机：用户确认 v5.38 连续快切不卡顿；其余未逐项真机回归。发布包/文档不把 host 测试写成真机验证。
-  - 源码树旧文档（USER_GUIDE_CN v1.2 描述、TEAM.md 本地路径、tools/film800t.py 桌面路径等）为历史债，不影响本次发布包使用；以包根三份文档为准。
 
-报告与证据索引：
-  研究报告/v538-rapid-tap-burst.md           v5.38 自适应 burst 根因/实现/节奏探针表
-  研究报告/v538-write-record-G-58C10C1D.md   v5.38 写卡记录与回读
-  研究报告/v538-department-audit.md          本次四部门发布前审计（核心/UI/数据/构建发布）
+================================================================
+发布前检查与已知遗留（v5.39；详见 研究报告/v539-per-film-finetune.md）
+================================================================
+  - 构建：clean 131ae0f，-Werror -Wall 通过；mkv13 627/0 unresolved；verify_v13 PASS；NOVA13 580,800 B / SHA1 185948ae… / SHA256 53ec20be…；_end 0x900b7c、free 40,068、gcap 13,248、far_free 960。
+  - 测试：host 回归 22/22（两次 deterministic，HEAD clean）；host 动效 22/22（沿用 v5.38 截图 baseline，比较通过）；fine-tune 专项 80/80 PASS：A 双胶片 41 项全不同切换/切回/未调默认、B 编辑+保存+重启、C 旧 30 值迁移、D 越界、E 旧 LOOK ID 71→59 重映射、F 无胶片 looktune.0 持久化、G 23 条非默认记录、H 被拒 look 保留无胶片槽、I 35 值截断不误判旧格式；PRESET_CFG 与 live v5.38 CFG smoke PASS。
+  - 未真机；未重跑 CN 字形探针与键盘 fuzz（无 UI 字符串/布局/输入改动；gcap 提升）；v5.39 发布前经设计复审与代码复审，未发现会破坏主路径的 High 问题；容量与卡 LOOK gating 为已知限制。
+  - v5.38 审计遗留（仍然存在，未改）：M1 无胶片 Live LUT 的 table-only 第一分支未受 base 校验失败阻挡（既有 v5.35，条件性）；M2 burst 在 363–400 ms 档位抖动余量小、间隔忽长忽短可能提前 flush；M3 look_last_arm/look_burst 跨 preview/全屏菜单残留，400 ms 内重进预览的首步可能多等；L2 pstyle_nova_base_intact 只查 PS_A 指针（不查 family/B/C/D/内容）。另有 UI 低风险项详见 v538-department-audit.md。
+  - 真机：仅 v5.38 获用户确认“连续快速切换不卡顿”；v5.39 的 per-film 微调、旧 CFG 迁移、新 11 项全部未真机回归。主机测试与真机不同。
+  - 发布包不含 NOVA.CFG/RUN/NEW/NOVA12/NOVACS；用户设置需自行保留；打包时 G: 未挂载，写卡/回读记录见 研究报告/v539-write-record-G-58C10C1D.md。
+  - 源码树旧文档/工具个人路径为历史债，以包根三份文档为准。
+
+报告与证据索引（108 篇）：
+  研究报告/v539-per-film-finetune.md           v5.39 实现、旧 CFG 迁移、80 项探针、内存与限制
+  研究报告/v539-write-record-G-58C10C1D.md     v5.39 写卡记录与独立回读 40/40
+  研究报告/v538-rapid-tap-burst.md             v5.38 连点自适应
+  研究报告/v538-write-record-G-58C10C1D.md
+  研究报告/v538-department-audit.md            v5.38 四部门发布前审计
   研究报告/v537-quiet-underflow-held-release.md、v537-write-record-G-58C10C1D.md
   研究报告/v536-preview-base-cache-backdrop.md、v536-write-record-G-58C10C1D.md
   研究报告/v535-quiet-100ms.md、v535-write-record-G-58C10C1D.md
   研究报告/v534-audit-fixes.md、v534-write-record-G-58C10C1D.md
   研究报告/v533-preview-shelf-smooth.md 以及 v515–v532 各审计与写卡记录
-  研究报告/v514-film-lumix-shelf.md 及 v514 包 60 篇历史报告（至 v4.61）
-  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张
+  研究报告/v514-film-lumix-shelf.md 及 v514 包 60 篇历史报告（至 v4.61；v538-department-audit 已在新报告中）
+  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张（v5.39 无界面变化，未新增）
