@@ -1,9 +1,44 @@
-NOVA b527 v5.42 发布说明（2027-01-01）
+NOVA b527 v5.43 发布说明（2027-01-01）
 =======================================
 适用：LUMIX GX80 / GX85 / GX7 Mark II，v1.3 only。
-当前：v5.42；打包时 `G:` 3F66-CBCA 已挂载并写为 v5.42（18:09:12–18:09:13，独立回读 18:09:19 通过 48/48；root 23；写前 23 根含相机 NOVA.CFG 1,482 B + NOVA.RUN）；58C1-0C1D 与 DD20-814C 也已在 18:05:04–18:05:05 写为 v5.42（独立回读 18:05:35 通过 57/57；root 23 / 24；打包时未挂载）。上一版发布包 v5.41（2027-01-01；198 文件）；v5.40、v5.41 未单独生成发布包，已包含在 v5.41 包中。
-真机反馈：v5.38 曾由用户确认连续快速切换“不卡顿”；v5.40 写卡后用户反馈“快速切换滤镜时还是有严重迟钝，前几个版本都是瞬间变化的”，v5.41 据此取消快速连点合并；v5.41 写卡后用户反馈“微调页面不能触屏上下滑动”，v5.42 据此修复。**v5.42 尚未真机验证**。
-说明：本文件以 v5.42 为重点；v5.15–v5.41 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见 v5.14 发布包。
+当前：v5.43；打包时 `G:` 58C1-0C1D（FAT32）与 `H:` DD20-814C（exFAT）已挂载并写为 v5.43（19:39:29–19:39:30，独立回读 19:39:45 通过 57/57；root 23 / 24；写前 23 / 24 根，含各自 NOVA.CFG 与 NOVA.RUN，H 另有 LUT14.GX3）；`3F66-CBCA` 已于 19:35:15–19:35:16 写为 v5.43（独立回读 19:35:38 通过 34/34，root 23，CFG 1,482 B + RUN），打包时未挂载。上一版发布包 v5.42（2027-01-01；201 文件）。
+真机反馈：v5.38 曾由用户确认连续快速切换“不卡顿”；v5.40 写卡后用户反馈“快速切换滤镜时还是有严重迟钝，前几个版本都是瞬间变化的”，v5.41 据此修复；v5.41 写卡后用户反馈“微调页面不能触屏上下滑动”，v5.42 据此修复；**v5.42 写卡后用户反馈“电影卷光晕变成白色了 / 完全没有一点红色了 / 完全没有红边”**，v5.43 据此修复。**v5.43 尚未真机验证**。
+说明：本文件以 v5.43 为重点；v5.15–v5.42 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见 v5.14 发布包。
+
+================================================================
+v5.43 — 电影卷光晕恢复红色（修复彩色照片被误判为黑白）（2027-01-01；已写卡）
+================================================================
+用户反馈（v5.42 写卡后）：“电影卷光晕变成白色了” → “完全没有一点红色了” → “完全没有红边”。
+
+现象与只读核对：
+  - 卡上设置其实正确：look=9、halation=1、hal_a3=1、hal_r3=1、hal_d3=1、hal_c3=0（深红）、hdf=0、grain=1、grain_chroma=0；lcdc0..14 全 0。NOVA.CFG 1,482 B `21ad6445…` 在 19:18:24 已保存（纠正了“设置没保存”的旧假设）。
+  - 新照片 P1000358.JPG 19:18:50 仍是在 v5.42 固件上拍的整根过曝灯管；旧照片不会变。因设置已确认无误，转入源码排查。
+
+根因：
+  - feat_defaults() 在 v4.93 (aa15e85) 把 cfg.lmonod 固定为 1（并移出 CFG_ITEMS）：它表示“总是安装 L.Monochrome D Photo Style 行”，**不代表当前照片是黑白**；feat_boot_apply 恢复后仍为 1。
+  - grain_apply() 仍写 `g9g_cfg_bw_hint = (cfg.lmonod || !cfg.look_colour) ? 1 : 0;` → 对默认彩色胶片（look_colour=1）也恒为 1。
+  - probe_bw_chroma() 第一行 `if (g9g_cfg_bw_hint) return 1;` → nova_g9_blend() 的 s_is_bw=1 对每张 JPEG。
+  - hal_chunk() 因此只做 Y 亮度加法/写 Y，跳过 Cb/Cr 与 fmt=0 的 RGB 饱和加色（hal_add_pair_fmt0）；halation 没有红/橙色度 ⇒ 白/灰光晕。同一误判也禁用 grain_chroma（用户当前关，已随修复恢复）。
+  - v4.93 以前 lmonod 是用户开关（默认 0），彩色光晕能正常加色；因此这是 v4.93 起的回归。HDF（只作用亮度）与日期戳不受影响。
+
+修复（code main b85b91755b71eff7f8636f76f42e47958749aa30；父 17711e6 v5.42；仅 src/feat.c、AGENTS.md 两文件）：
+  - `g9g_cfg_bw_hint = (cfg.look > 0 && cfg.look <= look_count() && !cfg.look_colour) ? 1 : 0;`
+  - 只有“确有启用中的胶片且 Colour=Off”才预判黑白；无胶片不再误伤；原生黑白 Photo Style 仍由 probe_bw_chroma() 的色度采样判断。
+  - 不改 halation 数学、菜单、UI、设置/持久化格式或 L.Monochrome D 安装路径。用户无需改设置。
+
+host 证据（非真机；work/v543-halation-probe/VERIFY.txt 26/26 PASS；work/film-repro/run_v543_halation_probes.py）：
+  - 新增 host-only BWHINT 诊断（host-patches/host/sim.c 的 F dump，固件不读）。同一用户配置：v5.42 baseline `bw=1 lmonod=1 look_colour=1`；v5.43 fixed `bw=0 lmonod=1 look_colour=1`；真黑白 film（looktune.9 colour=0）`bw=1` 保持；无胶片 baseline 1 → fixed 0。
+  - g9g_halation_band 单元探针（640×480 fmt=0，40×40 亮块，Deep red，Standard）：is_bw=0 彩色路径 ΔCr 最大 +61、ΔCb 最小 −29，ΔR/G/B=23.487/5.511/3.075；is_bw=1 旧路径色度不变，ΔR=ΔG=ΔB=23.494（纯亮度）。对照图 `work/v543-halation-probe/halation-colour-vs-luma.png`。
+  - P1000358 顶部 8×8 色度采样（按 probe 逻辑在解码 JPEG 上）diff=3 → 应返回彩色 0，修复后会走彩色路径。
+
+构建/测试（clean code b85b917；-Werror -Wall、mkv13 627/0 unresolved、verify PASS）：
+  - NOVA13 580,488 B / SHA1 `5f484202d1169053769d98178a6ed68d0a545b52` / SHA256 `f1fcb2b2d4071e320a628bc05f8e62d63fbb54a3b38ebfebb4c09479be6c0e02`
+  - SHA1SUMS.TXT 531 B / SHA1 `c7b4d48fa4221c0196e77ea3dc911aadf2bb4b37`；SHA256SUMS.txt 771 B / SHA1 `8438d89a80618e15168faf00e70b255b18895baf`（LF，10/10）。
+  - _end 0x900a7c；free 40,324 B（门槛 30,000）；gcap 13,504 B（门槛 8,192，余量 5,312）；far_end 0x7ffc40；far_free 960 B。相对 v5.42（580,480 / 0x900a3c / 40,388 / 13,568）：NOVA13 +8 B、free/gcap −64 B、_end +0x40。NOVAZH2/NOVALUTS/IDX 未变。
+  - host 回归 22/22 ×2 deterministic（HEAD b85b917、dirty False）；host 动效 24/24（新增 `test_halation_colour_bw_hint`；4 张 still baseline 通过）；halation 探针 26/26 PASS；CN 字形探针未重跑（无 UI 改动；verify 797 strings/608 chars/need 26942/gcap 13504）；键盘 fuzz 未重跑。
+  - 写卡：3F66-CBCA 19:35:15–19:35:16（独立回读 19:35:38 34/34；root 23，CFG 1,482 B `21ad6445…`）；58C1-0C1D 与 DD20-814C 19:39:29–19:39:30（独立回读 19:39:45 57/57；root 23 / 24；G CFG 1,725 B `d96568fc…`、H CFG 3,287 B `9b481bbe…`、LUT14.GX3 原样）。三张卡都只有 3 目标变化。记录：v543-write-record-G-3F66CBCA.md、v543-two-card-write-record.md；审计 v543-halation-colour.md。
+  - 边界/未真机：只修黑白误判；真黑白胶片/原生单色 Photo Style 仍不叠加红色；probe 仍采样画面顶部 8×8 色度（顶部完全无色差时可能误判；原图不是）；修复前拍的 JPEG 不会重算。需用 v5.43 新拍 JPEG 实机确认。
+
 
 ================================================================
 v5.42 — 微调页面支持触屏上下滑动（2027-01-01；已写卡）
@@ -32,6 +67,7 @@ v5.42 — 微调页面支持触屏上下滑动（2027-01-01；已写卡）
   - host 回归 22/22 ×2 deterministic（HEAD 17711e6、dirty False）；host 动效 23/23（含新增 test_finetune_touch_scroll）；触屏滚动对照 36/36 PASS；键盘 fuzz 120 seeds 0 stale。CN 字形探针未重跑（无 UI 字符/布局改动；gcap 13,568）。
   - 写卡：3F66-CBCA 18:09:12–18:09:13（写前 v5.41，root 23 含相机 NOVA.CFG 1,482 B + NOVA.RUN；独立回读 18:09:19 48/48）；58C1-0C1D 与 DD20-814C 18:05:04–18:05:05 直接覆盖（写前 v5.41；两卡回读 18:05:35 57/57；仅 3 目标变化，CFG/RUN/LUT14 原样）。记录：v542-write-record-G-3F66CBCA.md、v542-two-card-write-record.md；审计：v542-finetune-touch-scroll.md。
   - 取舍/边界：触屏滚动只从列表可见行区域内起手（与其它设置页一致）；右侧预览面板或列表下空白起手不滚；左缘 36 px 内横向拖动仍是返回；拖动 >10 px 才进入滚动。v5.41 的每次点击 apply、按住方向键松手一次提交规则保留。**未真机**；相机端触摸采样/拖动阈值/惯性手感未测。
+
 
 
 ================================================================
@@ -310,7 +346,10 @@ v5.39 发布前检查与已知遗留（历史；详见 研究报告/v539-per-fil
   - 发布包不含 NOVA.CFG/RUN/NEW/NOVA12/NOVACS；用户设置需自行保留；打包时 G: 未挂载，写卡/回读记录见 研究报告/v539-write-record-G-58C10C1D.md。
   - 源码树旧文档/工具个人路径为历史债，以包根三份文档为准。
 
-报告与证据索引（116 篇）：
+报告与证据索引（119 篇）：
+  研究报告/v543-halation-colour.md              v5.43 电影卷光晕变白/无红边根因、修复、host 对照与三张卡写卡
+  研究报告/v543-write-record-G-3F66CBCA.md    v5.43 写卡（3F66-CBCA 19:35）与独立回读 34/34
+  研究报告/v543-two-card-write-record.md      v5.43 58C1/DD20 双卡直写（19:39）与独立回读 57/57
   研究报告/v542-finetune-touch-scroll.md       v5.42 微调页触屏上下滑动（根因、修复、36 项对照与写卡）
   研究报告/v542-write-record-G-3F66CBCA.md     v5.42 写卡（3F66-CBCA 18:09）与回读 48/48
   研究报告/v542-two-card-write-record.md       v5.42 58C1/DD20 双卡直写（18:05）与回读 57/57
@@ -330,4 +369,4 @@ v5.39 发布前检查与已知遗留（历史；详见 研究报告/v539-per-fil
   研究报告/v534-audit-fixes.md、v534-write-record-G-58C10C1D.md
   研究报告/v533-preview-shelf-smooth.md 以及 v515–v532 各审计与写卡记录
   研究报告/v514-film-lumix-shelf.md 及 v514 包 60 篇历史报告（至 v4.61；v538-department-audit 已在新报告中）
-  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张（v5.40/v5.41/v5.42 无界面布局/外观变化，未新增）
+  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张（v5.40/v5.41/v5.42/v5.43 无界面布局/外观变化，未新增）
