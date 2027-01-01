@@ -1,0 +1,73 @@
+NOVA b527 v5.41 安装与使用说明（2027-01-01）
+=============================================
+适用：LUMIX GX80 / GX85 / GX7 Mark II，相机固件 **v1.3**（只支持 v1.3）。
+当前包：v5.41（在 v5.39 基础上新增 v5.40/v5.41 预览即时提交；v5.14 之后累计 v5.15–v5.41；上一版发布包 v5.39）。
+当前卡：v5.41 已写入三张卡：
+  - **3F66-CBCA**：2027-01-01 17:36:59–17:37:00 从 v5.40 写入（写前 root 23 = 21 卡内 + 相机 `NOVA.CFG` 1,387 B + `NOVA.RUN` 6 B；无 NOVA.NEW）；独立回读 17:37:14 通过 **48/48**；写前 23 根完整备份 `work/v541-card-write-G-3F66CBCA/backup-before/`。打包时该卡未挂载。
+  - **58C1-0C1D（G:）**：17:42:57–17:42:58 从 v5.39 直接覆盖为 v5.41（root 23；CFG 1,724 B、RUN 6 B 原样）；两卡独立回读 17:43:18 通过 **55/55**。写前 23 根备份 `work/v541-two-card-write/card-G-58C10C1D/backup-before/`。
+  - **DD20-814C（H:）**：17:42:58 从 v5.38 直接覆盖为 v5.41（root 24 = 21 卡内 + LUT14.GX3 + CFG 3,287 B + RUN 6 B）；写前 24 根备份 `work/v541-two-card-write/card-H-DD20814C/backup-before/`。
+  两卡直写只覆盖 3 个实际差异文件（NOVA13 + 两份清单），18 个非目标卡内文件与载荷一致；CFG/RUN、H 的 LUT14 与其他目录未动。写卡记录见 研究报告/v540-write-record-G-3F66CBCA.md、v541-write-record-G-3F66CBCA.md、v541-two-card-write-record.md。
+真机反馈：v5.38 曾由用户确认连续快速切换“不卡顿”；**v5.40 写卡后用户反馈“快速切换滤镜时还是有严重迟钝，前几个版本都是瞬间变化的”**；v5.41 据此移除快速连点合并。**v5.41 尚未真机验证**，其余功能未逐项真机回归。
+
+一、安装（无需刷机工具）
+  1. 把 SD 卡插入电脑（卡根目录，与 DCIM 同级）。
+  2. 先备份卡根原有 NOVA13.BIN、NOVAZH2.BIN、SHA1SUMS.TXT、SHA256SUMS.txt（建议整卡备份）。
+  3. 把本包「卡内文件」目录里的 21 个文件复制到卡根，覆盖同名：
+       GX80LDR.BIN  NOVA13.BIN  NOVAZH2.BIN
+       NOVALUTS.BIN  NOVALUTS.IDX
+       LUT01.GX3 ~ LUT11.GX3  LUT07-11-说明.txt  LUT中文名-对照表.txt
+       SHUTTER.WAV  SHA1SUMS.TXT  SHA256SUMS.txt
+     - **不含 NOVA12.BIN**；**不含 NOVA.CFG / NOVA.RUN / NOVA.NEW**。NOVA.CFG（你的设置）、NOVA.RUN 与相机待保存的 NOVA.NEW 保留不动。
+     - **从 v5.14–v5.40 升级**：只需覆盖 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt 三个文件即可（NOVAZH2、NOVALUTS.*、LUT 等 18 个非目标文件自 v5.14 起逐字节未变）。
+     - **从 v5.13 或更早**：覆盖 NOVA13.BIN + NOVAZH2.BIN + SHA1SUMS.TXT + SHA256SUMS.txt；卡内文件不全时把 21 个文件全部覆盖。
+     - 包内 `LUT07-11-说明.txt` 已是更正后的当前语言包说明（仅 NOVAZH2.BIN 272,386 B / SHA1 b4b8bb7aacc1759c608e2901b219d6241ff1cc45；不再列 v1.3 不使用的 NOVAZH.BIN）；不在清单 10 项内，不影响校验。
+  4. 校验：按「校验/SHA1SUMS.TXT」或「校验/SHA256SUMS.txt」核对卡根 10 个文件（GX80LDR.BIN、NOVA13.BIN、NOVAZH2.BIN、NOVALUTS.BIN、NOVALUTS.IDX、LUT07.GX3、LUT08.GX3、LUT09.GX3、LUT10.GX3、LUT11.GX3；应 10/10）。
+  5. 安全弹出 SD 卡，装回相机开机；等 NOVA 启动完成。
+  6. 升级后如需回退，见第四节；保留自己的 NOVA.CFG、LUT、LUTS 与 DCIM。**本次 58C1-0C1D / DD20-814C 按用户“直接覆盖，不用管其他的”执行：未合并/迁移 CFG/RUN/NEW，原文件原样保留；这不等于普通升级可以省略备份。**
+
+二、v5.39→v5.41 改了什么（实时 LUT / 胶片预览）
+  - v5.39（已包含）：每胶卷全部 Fine-tune 独立（Strength/WB/色调/混色/颗粒/色粒/颗粒Tone/HDF/电影卷光晕 5 项/日期印章 3 项，共 41 个 signed char）；切胶卷不再继承上一卷的光晕等。旧 30 值记录可读；当前胶卷继承旧平坦新 11 项，其它旧胶卷新字段默认；无胶片/纯 LUT 槽独立持久化 looktune.0。迁移提示：之前若给某卷单独开过光晕，升级后请在该卷重新设置一次。
+  - v5.40：实时 LUT / 胶片预览的孤立单步在松键后的第一个 tick 立即提交，不再等 100 ms；On/Off 开关 urgent 同轮提交。快速离散连点当时仍走 v5.38 的 burst（首下之后停手才提交），并带队列门/post-apply guard。
+  - v5.41（按用户反馈修复）：用户实测 v5.40 快速切换滤镜仍“严重迟钝，前几个版本都是瞬间变化的”。根因是快速连点仍被 burst 合并：host 10 连点 66–396 ms 在 v5.40 只有 2 次 flush。v5.41 移除 burst 与队列/post-apply 门，`feat_tick` 在 `!nova_held_arrows()` 时每步立即 flush。
+  - 行为：**每次离散点击（快速连点也是）在松键后的下一 tick 各自 apply**；host 10 连点（胶片/LUT 同型）变为 10 次 flush、每次距按键 33 ms；最终状态与 v5.40 一致（胶片 look=49/lut=75、LUT look=50/lut=85 的 probe  fixture）。单步/On-Off 开关仍即时；**按住方向键仍不中途 apply，松手后一次提交**；离开/关闭菜单仍立即提交。
+  - **取舍**：每次点击都 apply（10 连点 10 次）。若相机某次 apply 慢于点击间隔，按键会排队并在 apply 后逐帧追上（旧“堆积”风险回归）。如果“快速切换”指按住方向键连续滚，画面仍只在松手后更新（v5.37 规则）。
+  - v5.40/v5.41 未改 apply 算法、LUT/字体/布局/持久化；NOVAZH2 / NOVALUTS / IDX / LUT / GX80LDR / SHUTTER 未变；v5.39 的 per-film 旧 CFG 迁移限制仍在。
+
+构建/测试（clean code 529f62d，-Werror -Wall）：
+  - mkv13 627/0 unresolved、verify_v13 PASS；NOVA13 **580,512 B** / SHA1 **04ccfbd3e3299079ef3b1fc83f55d83945e79db1** / SHA256 **ac57422aa7531bb1d73a6eea6cccd70b0a52ed80e6f19ed7606f7c95ca962aee**。
+  - SHA1SUMS.TXT 531 B / SHA1 cb8ea13eff1da0840f86ceaf1be03f8a09ed861d；SHA256SUMS.txt 771 B / SHA1 3ad59d613aed8c00e0488e100fd9f0e0e9e6e918（LF，10/10）。
+  - _end 0x900a7c；free 40,324 B（门槛 30,000）；gcap 13,504 B（门槛 8,192，余量 5,312）；far_free 960 B；CN 预取池 15,360 B。相对 v5.39：NOVA13 −288 B、free/gcap +256 B。
+  - host 回归 22/22 ×2 deterministic（HEAD 529f62d、dirty False）；host 动效 22/22；v5.41 快速连点对照探针 134/134 PASS（v5.40→v5.41）；v5.40 探针 147/147 PASS（v5.39→v5.40）；键盘 fuzz 120 seeds 0 stale。
+  - 未重跑 CN 字形探针：无 UI 字符串/布局/输入变更；verify 输出 797 strings / 608 chars / need 26942 B / gcap 13504 B，NOVAZH2 3648/3648 OK。**未真机**；相机端 apply 耗时、真实连点下的队列行为未测。
+
+三、验证方法（建议做一次）
+  1. **快速连点（核心）**：进入胶片预览或 Live LUT 预览，用方向键以约 3–7 次/秒连点 10 次。每次点击后画面应立即跟着变（不应等到停手才一次追上）；最终显示应是你停在的胶片/LUT；光标与画面最终一致。若仍看到“停手才变”，请记录节奏与卡。
+  2. **单次切换**：单点方向键，松手后应立即应用；On/Off 开关（SET）应即时开/关（不受 burst 影响）。
+  3. **按住方向键**：按住连拨时列表继续走，画面按 v5.37 规则松手后一次提交；这不是故障。
+  4. **每胶卷微调（v5.39）**：在胶片 A 的 Fine-tune 开电影卷光晕/HDF/色粒/日期戳，切 B 应为 B 自己的值（默认无），切回 A 恢复；无胶片/纯 LUT 槽也独立。
+  5. **旧配置升级**：旧 30 值 looktune 记录可读；当前胶卷继承旧平坦新字段；其它旧胶卷新字段从默认开始；建议对需要光晕的旧胶卷重新设置一次。
+  6. **普通功能回归**：半透明黑底、底栏、触摸/键盘、LUT 开关、Fine-tune 数值调整、DISP/Fn2、开机强制 MP4、隐藏画质等应与 v5.39 相同。
+  7. **数据/配置**：只覆盖固件与两份清单；NOVA.CFG、NOVA.RUN、NOVA.NEW、DCIM、LUT/LUTS 保留。
+
+四、回退
+  - 回到各卡写前状态（用对应 backup-before/ 的根文件恢复）：
+    * 3F66-CBCA：`work/v541-card-write-G-3F66CBCA/backup-before/`（23 根，写前 v5.40 + NOVA.CFG 1,387 B + NOVA.RUN；无 NEW）。
+    * 58C1-0C1D：`work/v541-two-card-write/card-G-58C10C1D/backup-before/`（23 根，写前 v5.39 + CFG 1,724 B + RUN；无 NEW）。
+    * DD20-814C：`work/v541-two-card-write/card-H-DD20814C/backup-before/`（24 根，写前 v5.38 + LUT14.GX3 + CFG 3,287 B + RUN）。
+  - 回到 v5.40：源码 `git revert 529f62df7e30c36406ac94bcc89f5e47974156a2` → `847a627`（仅适用于想要 v5.40 调度、但仍保留 v5.40 的 burst 行为）。
+  - 回到 v5.39：在 v5.40 基础上再 `git revert 847a627` → `131ae0f`；卡上用 v5.39 发布包的 NOVA13（580,800 B / SHA1 185948aeb2baf4ebeb8b6b30121f343526914b6b / SHA256 53ec20be6d38068c4cd1f704f167ba85b882591d0ffbfb5788bd15d73a0f1a0c）与两份清单（SHA1SUMS 531 B `096c96d5…`；SHA256SUMS 771 B `da8894ba…`）；NOVAZH2/NOVALUTS/LUT 不变。注意 v5.41 写出的清单/固件对 v5.39 的旧 looktune.44 等仍可读，但 41 值记录在旧固件中只取前 30 值。
+  - 回到 v5.14 或更早：使用对应旧发布包覆盖 NOVA13 与清单；v5.14 与此版之间还有 v5.15 的 look ID 迁移与 v5.39 的 per-film 新字段差异，回退后建议旧版重新保存一次配置。
+  - 回退时保留自己的 NOVA.CFG、LUT、LUTS/NAMES 与媒体；不要使用已废弃的 v4.99 / v5.00、NOVA12.BIN、4K150/200、4K24 125M。
+
+五、已知限制（重要）
+  - **真机范围**：v5.38 曾由用户确认连续快速切换不卡顿；v5.40 写卡后实测快速切换滤镜仍严重迟钝；**v5.41 尚未真机验证**。主机测试不能替代相机测试。
+  - **v5.41 调度取舍**：每次点击都 apply；若 apply 慢于点击间隔，按键会排队后逐帧追上。若“快速切换”是按住方向键连续滚，画面仍只在松手后更新。
+  - **apply 路径未改**：无胶片 Live LUT / 胶片 On/Off 仍可能走完整 feat_apply_look；相邻胶卷 tone/mixer/colour 不同时 base_sig_same() 可失败走 full-base；旧 v5.38 审计 M1/L2 未改（M2/M3 随 burst 移除失效）。
+  - **迁移**：v5.39 的 41 值记录旧 30 值可读；升级时只有当前胶卷继承旧平坦新字段，其它旧胶卷的新字段从默认开始；需要时请在新版重新设置。
+  - **配置容量（既有）**：NOVA_SCRATCH 6144 B；41 值记录最长约 150 B，约 29 条满长记录或 40 余条典型记录后可能不写入后面的 `looktune.*`（不会越界，旧 30-int 也受限）。实测 23 条全非默认记录、CFG 3,528 B 正常。
+  - **卡 LOOK 的旧 gating（既有）**：自定义 LOOKnn.GXL（ID 59..70）的 grain/色粒/颗粒 Tone/日期印章仍受旧 fine_active 限制（Halation/HDF 可用）；当前卡无 LOOKnn.GXL。
+  - 仅支持 v1.3；禁止 4K150/200；没有 4K24 125M；4K30 125M 机身回放仍未获最终确认。码率是 VBR 目标上限，不保证固定值。
+  - 内存余量：free 40,324 B（>30,000）、gcap 13,504 B（>8,192，余量 5,312 B）、CN 预取池 15,360 B。开机强制 MP4 约 12 秒窗口、隐藏画质约 250 ms 窗口同前。
+  - 未重跑 CN 字形探针：无 UI 字符串/布局改动；键盘 fuzz 120 seeds 0 stale。
+  - 进入实时预览时首次预热会同步读表，可能有一次停顿；切换过程不读卡（体感因卡而异）。
+  - 源码包只含 main tracked 源码（235 项），不含 out/、work/、decrypted_* 或相机 ROM，离开 GX80_ROOT 不能独立构建；源码树内旧文档/工具个人路径仅作历史参考，以本包根文档为准。

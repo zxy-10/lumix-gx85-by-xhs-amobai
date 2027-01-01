@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GX85 / GX80 / GX7MK2（日版） NOVA v5.39 一键刷完助手（Windows，全程离线）。
+"""GX85 / GX80 / GX7MK2（日版） NOVA v5.41 一键刷完助手（Windows，全程离线）。
 
 一次双击走完：
   1. 校验安装器成品、Zadig、松下官方 v1.3 固件，并把官方固件备到「下载」
@@ -11,7 +11,7 @@
      在相机上完成；解锁是一次性的，也是刷入固件的前提，未解锁不放行到刷机
   5. 启动上游中文安装器成品（NOVA-Installer.exe，未改一行），等窗口关闭并核对本次运行结果；
      若只读检查发现机身已经是项目固件，则跳过安装器直接写卡（要重刷/卸载可输入 I 打开安装器）
-  6. 安装成功后自动把本版 v5.39 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
+  6. 安装成功后自动把本版 v5.41 的 21 个文件写入 SD 卡、逐个校验，并安全弹出
 
 Windows 装驱动必须管理员：流程开始会弹一次「用户账户控制」，点「是」后在新窗口继续。
 刷机身本体是上游 EDTmagiclab/nova-zh-cn 1.1.1 成品；本助手只负责备齐文件、衔接驱动与最后写卡。
@@ -53,7 +53,7 @@ BASE = Path(__file__).resolve().parent           # 一键安装/（自包含）
 ZIP_FILE = BASE / "NOVA-Installer-1.1.1-windows-x64.zip"
 CARD_SRC = BASE / "卡内文件"
 CARD_MANIFEST = BASE / "校验" / "发布包-SHA256.txt"
-CARD_VERSION = "v5.39"
+CARD_VERSION = "v5.41"
 
 LOCAL = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local")))
 EXTRACT_ROOT = LOCAL / "NOVA-GX85-Installer"
@@ -469,7 +469,7 @@ def extraction_ok() -> bool:
         return False
     nova_dir = EXTRACT_DIR / "engine" / "data" / "nova"
     try:
-        # 解压副本里的 NOVA 发布包可能是上游的 NOVA-1.1.1.zip，也可能已被换成 NOVA-5.39.0.zip
+        # 解压副本里的 NOVA 发布包可能是上游的 NOVA-1.1.1.zip，也可能已被换成 NOVA-5.41.0.zip
         return nova_dir.is_dir() and any(nova_dir.glob("NOVA-*.zip"))
     except OSError:
         return False
@@ -606,7 +606,7 @@ _NOVA_NAME_83_RE = re.compile(r"^[A-Z0-9_~!#$%&'()@^{}-]{1,8}(\.[A-Z0-9_~!#$%&'(
 
 
 def _nova_release_version() -> str:
-    """"v5.39" -> "5.39.0"（nova_card.py 清单要求 x.y.z 形式）。"""
+    """"v5.41" -> "5.41.0"（nova_card.py 清单要求 x.y.z 形式）。"""
     parts = CARD_VERSION.lstrip("vV").split(".")
     while len(parts) < 3:
         parts.append("0")
@@ -618,7 +618,7 @@ def _patch_installer_nova_release() -> None:
 
     上游安装器最后一步用 nova_card.py 安装 data/nova/NOVA-1.1.1.zip（老版本卡内文件）。
     这里在解压副本里用 一键安装/卡内文件 现打一个符合 nova_card 清单规范的发布包
-    （NOVA-MANIFEST.json：name=NOVA、format=1、version=5.39.0、firmware=1.2+1.3），
+    （NOVA-MANIFEST.json：name=NOVA、format=1、version=5.41.0、firmware=1.2+1.3），
     替换掉 data/nova 里的老 zip —— 安装器装完卡上直接就是本版，不再依赖第 ⑥ 步兜底。
     只改解压到用户目录的副本，仓库里的上游 zip 原样不动。
     注意：nova_card 只接受 8.3 文件名，LUT 说明 txt / SHA256SUMS.txt 不进发布包（第 ⑥ 步照常写）。
@@ -680,7 +680,7 @@ def _patch_installer_nova_release() -> None:
         print(f"  [OK] 安装器最后一步将直接写入本版 NOVA {version} 卡内文件（{len(files)} 个）")
     except Exception as e:
         print(f"  [!] 安装器发布包替换没成功（{e}），安装器最后会写它自带的老版本，")
-        print("      助手第 ⑥ 步仍会把 v5.39 的 21 个文件补齐。")
+        print("      助手第 ⑥ 步仍会把 v5.41 的 21 个文件补齐。")
 
 
 # --------------------------------------------------------------------------- 卡内文件校验与写入
@@ -1617,7 +1617,7 @@ def run_installer_gui() -> bool:
         print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
         return False
     _patch_installer_model_names()    # 按 GX85 / DC-GX85 / GX80 / GX7MK2（含 DC- 前缀）自动命名卡上升级文件
-    _patch_installer_nova_release()   # 安装器最后一步直接写本版 v5.39 卡内文件，而不是自带的老版本 1.1.1
+    _patch_installer_nova_release()   # 安装器最后一步直接写本版 v5.41 卡内文件，而不是自带的老版本 1.1.1
     print("  安装器窗口马上弹出，请按窗口里的中文提示走完 5 个阶段：")
     print("  Connect → Back up → Update 1 → Update 2 → Finish")
     print("  看到 All done 后关闭安装器窗口；助手会自动核对结果并继续，")
@@ -1647,7 +1647,7 @@ def run_installer_gui() -> bool:
         return True
     if outcome == "removed":
         print("\n  [提示] 你在安装器里选择了 Remove NOVA（卸载），")
-        print("         这次不会写 v5.39 卡内文件。")
+        print("         这次不会写 v5.41 卡内文件。")
         print("         机身已按安装器提示恢复原厂固件；SD 卡请按提示处理。")
         return False
     print("  [X] 安装器没有走到最后（可能中途取消、报错或窗口被提前关闭）。")
@@ -1749,13 +1749,13 @@ def preflight() -> Optional[list]:
 
 
 def run_all() -> bool:
-    """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.39。"""
+    """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.41。"""
     _set_console_title("准备中")
-    title("GX85 / GX80 / GX7MK2 · NOVA v5.39 一键刷完")
+    title("GX85 / GX80 / GX7MK2 · NOVA v5.41 一键刷完")
     print("  全程离线，共 6 步：")
     print("    ① 检查文件  ② 准备 SD 卡  ③ 相机与驱动  ④ 解锁工程模式  ⑤ 刷机身  ⑥ 写卡")
     print("  解锁工程模式（区域解锁）是刷机前提，只做一次；机身由上游中文安装器刷写，")
-    print("  装完自动写入本版 v5.39 卡内 21 个文件。")
+    print("  装完自动写入本版 v5.41 卡内 21 个文件。")
     print("  机身如果已经刷过 NOVA：助手会检测到并跳过 ⑤ 刷机身，直接写卡（要重刷/卸载可输入 I）。")
     print("  四条红线：")
     print("    1. 电池充满；刷机中绝不断电、拔电池、关机、拔 USB 线。")
@@ -1816,7 +1816,7 @@ def run_all() -> bool:
             timeout=300,
         )
     if card is None:
-        print("  [X] 没检测到 SD 卡，暂未写入 v5.39。")
+        print("  [X] 没检测到 SD 卡，暂未写入 v5.41。")
         print("      重新插卡后运行 一键开始.bat --card-only 即可补写，不用重刷机身。")
         return False
     if not write_card(card, payload):
@@ -1831,7 +1831,7 @@ def run_all() -> bool:
     print()
     print(bar)
     print(_paint("32;1", center("全部完成！")))
-    print(center("插回 SD 卡 → 相机开机，看到中文菜单和 v5.39 手感就是装好了"))
+    print(center("插回 SD 卡 → 相机开机，看到中文菜单和 v5.41 手感就是装好了"))
     print(_paint("2", center(f"总用时 {elapsed_text()}")))
     print(bar)
     _set_console_title("全部完成")
@@ -1880,7 +1880,7 @@ def run_card_only() -> bool:
 
 
 def _card_nova_state(root: Path, payload: list) -> dict:
-    """只读检查 SD 卡上现有 NOVA 文件：是否装过、旧版版本号、与 v5.39 的差异。"""
+    """只读检查 SD 卡上现有 NOVA 文件：是否装过、旧版版本号、与 v5.41 的差异。"""
     state = {"has_nova": False, "manifest_version": "", "same": 0, "differ": [], "missing": []}
     try:
         for mark in ("GX80LDR.BIN", "NOVA13.BIN", "NOVA12.BIN"):
@@ -1936,7 +1936,7 @@ def _backup_card_files(root: Path, names: list, tag: str = "升级前旧版") ->
 
 
 def run_update() -> bool:
-    """已装过旧版 NOVA 的用户：只把 SD 卡上的固件文件更新到 v5.39（不刷机身、不连相机）。"""
+    """已装过旧版 NOVA 的用户：只把 SD 卡上的固件文件更新到 v5.41（不刷机身、不连相机）。"""
     _set_console_title("一键更新固件")
     title(f"一键更新固件 · 升级到 NOVA {CARD_VERSION}")
     print("  适用于：相机已经装过旧版 NOVA，只想升级到最新固件。")
@@ -1981,7 +1981,7 @@ def run_update() -> bool:
         print("  [!] 这张卡根目录没检测到 NOVA 文件（GX80LDR.BIN / NOVA13.BIN）。")
         print("      机身从没装过 NOVA 时，只写卡是不会生效的——请改用 一键开始.bat 完整安装。")
         print("      如果机身已装好 NOVA、只是换了张新卡，可以继续写卡。")
-        if ask("  仍要继续把 v5.39 写入这张卡吗？输入 YES 继续，直接回车取消：").upper() != "YES":
+        if ask("  仍要继续把 v5.41 写入这张卡吗？输入 YES 继续，直接回车取消：").upper() != "YES":
             print("  已取消，没有写卡。")
             return False
     bak = _backup_card_files(root, st["differ"])
@@ -2057,7 +2057,7 @@ def menu() -> None:
     while True:
         print("\n  请选择要做的事：")
         print("    1  开始完整安装 / 重装 / 卸载（默认一条龙，推荐）")
-        print("    2  更新固件 / 只写 SD 卡（已装旧版升级到 v5.39，或补写；不连相机）")
+        print("    2  更新固件 / 只写 SD 卡（已装旧版升级到 v5.41，或补写；不连相机）")
         print("    3  只解锁工程模式（刷机前一次性，不刷机不写卡）")
         print("    4  查看排障日志")
         print("    0  退出")
@@ -2092,9 +2092,9 @@ def menu() -> None:
 USAGE = """用法（一般直接双击 一键开始.bat 即可）：
 
   一键开始.bat              一键完整流程（推荐）：体检 → 装驱动 → 解锁工程模式 → 刷机身 → 写卡
-  一键更新固件.bat          已装旧版 NOVA：只把 SD 卡上的固件文件更新到 v5.39（不刷机身、不连相机、不需管理员）
+  一键更新固件.bat          已装旧版 NOVA：只把 SD 卡上的固件文件更新到 v5.41（不刷机身、不连相机、不需管理员）
   一键开始.bat --update     同上（一键更新固件）
-  一键开始.bat --card-only  只写 v5.39 到 SD 卡（升级 / 补写，不连相机、不需管理员）
+  一键开始.bat --card-only  只写 v5.41 到 SD 卡（升级 / 补写，不连相机、不需管理员）
   一键开始.bat --unlock     只解锁工程模式（刷机前一次性，不刷机不写卡）
   一键开始.bat --menu       高级菜单
   一键开始.bat --logs       查看日志目录
