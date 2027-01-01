@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GX85 / GX80 NOVA v5.39 一键刷完助手（Windows，全程离线）。
+"""GX85 / GX80 / GX7MK2（日版） NOVA v5.39 一键刷完助手（Windows，全程离线）。
 
 一次双击走完：
   1. 校验安装器成品、Zadig、松下官方 v1.3 固件，并把官方固件备到「下载」
@@ -135,7 +135,7 @@ def center(text: str, width: int = WIDTH) -> str:
 def _set_console_title(text: str) -> None:
     if os.name == "nt":
         try:
-            ctypes.windll.kernel32.SetConsoleTitleW("NOVA GX85 一键刷完 - " + text)
+            ctypes.windll.kernel32.SetConsoleTitleW("NOVA GX85/GX80/GX7MK2 一键刷完 - " + text)
         except Exception:
             pass
 
@@ -523,13 +523,17 @@ def _patch_installer_model_names() -> None:
     """给解压副本里的上游安装器补上按机身型号命名 SD 卡升级文件的逻辑。
 
     上游 1.1.1 的 targets.json 只记录了 DMC-GX80 / DMC-GX7MK2 的平台码：国行 DMC-GX85
-    读不到 EEPROM 平台码时会回退成 GX80_V13.bin，但国行机身只认 GX85_V13.bin，必须手动改名。
+    读不到 EEPROM 平台码时会回退成 GX80_V13.bin，但国行机身只认 GX85_V13.bin；日版机身
+    若回报 DC- 前缀型号（DC-GX7MK2 / DC-GX85 / DC-GX80），上游型号白名单也会直接拒绝。
     这里只改解压到用户目录的副本（仓库里的上游 zip 原样不动，SHA-256 校验照旧）：
-      1) targets.json：card_prefix_by_model 增加 DMC-GX85 -> GX85_；官方固件搜索路径按版本补 GX85 名称；
-      2) targets.py：DMC-GX85 的平台码固定用 GX85_（即使 EEPROM 读到别的值也按 GX85 命名）。
+      1) targets.json：card_prefix_by_model 补齐 GX85_ 与 DC- 前缀别名（DC-GX85 -> GX85_、
+         DC-GX7MK2 -> GX7M2、DC-GX80 -> GX80_）；firmware[].identity.models 追加同名别名
+         （只是把同一副机身的型号字符串放宽，不改变平台码与闪写逻辑）；官方固件搜索路径按版本补 GX85 名称；
+      2) targets.py：DMC-GX85 / DC-GX85 的平台码固定用 GX85_（即使 EEPROM 读到别的值也按 GX85 命名）。
     卡布局沿用上游逻辑：平台码 GX85_ 与 profile 自带 GX80_ 不同，安装器会自动按 single 布局整理卡根
     （除 DCIM 外移到 DCIM/NOVAHOLD/<时间>/，升级文件写 GX85_V13.bin）——这是上游在国行 GX85 上真机验证过的
-    刷机路径。旧版本助手曾在 card.py 里禁用过 GX85_ 的 single 布局，这里顺手还原成上游原样。
+    刷机路径；日版 GX7MK2（GX7M2）走上游原有的 single 布局与 GX7M2V13.bin 命名。
+    旧版本助手曾在 card.py 里禁用过 GX85_ 的 single 布局，这里顺手还原成上游原样。
     """
     engine = EXTRACT_DIR / "engine"
     tj = engine / "data" / "targets.json"
@@ -540,10 +544,20 @@ def _patch_installer_model_names() -> None:
             data = json.loads(tj.read_text(encoding="utf-8"))
             prefixes = data.setdefault("card_prefix_by_model", {})
             changed = False
-            if prefixes.get("DMC-GX85") != "GX85_":
-                prefixes["DMC-GX85"] = "GX85_"
-                changed = True
+            for name, code in (("DMC-GX80", "GX80_"), ("DC-GX80", "GX80_"),
+                               ("DMC-GX85", "GX85_"), ("DC-GX85", "GX85_"),
+                               ("DMC-GX7MK2", "GX7M2"), ("DC-GX7MK2", "GX7M2")):
+                if prefixes.get(name) != code:
+                    prefixes[name] = code
+                    changed = True
             for fw in data.get("firmware", []):
+                ident = fw.get("identity") or {}
+                models = ident.get("models")
+                if isinstance(models, list):
+                    for alias in ("DC-GX80", "DC-GX85", "DC-GX7MK2"):
+                        if alias not in models:
+                            models.append(alias)
+                            changed = True
                 o = fw.get("official_package") or {}
                 search = o.get("search")
                 if isinstance(search, list):
@@ -562,13 +576,18 @@ def _patch_installer_model_names() -> None:
                 os.replace(tmp, tj)
         if tp.is_file():
             text = tp.read_text(encoding="utf-8")
-            old = 'd.platform_code = facts.platform_code or t.card_prefix(model) or ""'
-            new = ('d.platform_code = ("GX85_" if model == "DMC-GX85" '
+            new = ('d.platform_code = ("GX85_" if model in ("DMC-GX85", "DC-GX85") '
                    'else (facts.platform_code or t.card_prefix(model) or ""))')
-            if old in text and new not in text:
-                tmp = tp.with_name(tp.name + ".tmp")
-                tmp.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
-                os.replace(tmp, tp)
+            olds = ('d.platform_code = facts.platform_code or t.card_prefix(model) or ""',
+                    'd.platform_code = ("GX85_" if model == "DMC-GX85" '
+                    'else (facts.platform_code or t.card_prefix(model) or ""))')
+            if new not in text:
+                for old in olds:
+                    if old in text:
+                        tmp = tp.with_name(tp.name + ".tmp")
+                        tmp.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+                        os.replace(tmp, tp)
+                        break
         if cp.is_file():
             text = cp.read_text(encoding="utf-8")
             old = 'if code != own_prefix and code != "GX85_":'
@@ -578,7 +597,8 @@ def _patch_installer_model_names() -> None:
                 os.replace(tmp, cp)
     except Exception as e:
         print(f"  [!] 安装器型号命名适配没应用成功（{e}）。")
-        print("      如果相机提示找不到固件：把 SD 卡根目录的 GX80_V13.bin 复制改名为 GX85_V13.bin 再升级。")
+        print("      如果相机提示找不到固件：把 SD 卡根目录的 GX80_V13.bin 复制改名为 GX85_V13.bin（国行 GX85）"
+              "或 GX7M2V13.bin（日版 GX7MK2）再升级。")
 
 
 # 上游 nova_card.py 对发布包清单里的文件名限制为相机可读的 8.3 名称
@@ -1333,7 +1353,7 @@ def ensure_driver() -> bool:
                     manual_shown = True
                     if _open_zadig_manual():
                         print("      已在 Zadig 里准备好（List All Devices 已设好、默认驱动 WinUSB），请：")
-                        print("        1) 下拉框选 USB ID 为 04DA 2370 的设备（可能叫 Lumix / GX80）")
+                        print("        1) 下拉框选 USB ID 为 04DA 2370 的设备（可能叫 Lumix / GX80 / GX85 / GX7MK2）")
                         print("        2) 点 Install Driver，等它完成")
                         print("      装好后不用回黑窗口按键，助手会自动检测到并继续。")
                 else:
@@ -1458,6 +1478,16 @@ def ensure_region_unlocked() -> bool:
     if state == "unlocked":
         print("  [OK] 工程模式已解锁：区域视频限制已解除（以后无需再操作）。")
         return True
+    raw = _raw or ""
+    if "NOT USABLE" in raw or "is not supported" in raw or "reports itself as" in raw:
+        print("  [X] 安装器引擎拒绝了这台相机（机型或机身状态不在支持范围），助手不会继续：")
+        for line in raw.splitlines():
+            t = line.strip()
+            if t.startswith(("PROBLEM", "model:")):
+                print("      " + t)
+        print("      支持机型：DMC-GX80 / DMC-GX85 / DMC-GX7MK2（日版，含 DC- 前缀别名）。")
+        print("      请核对日志里的 model: 行；仍无法识别就把 --logs 里最新的日志发给作者。")
+        return False
     if state not in ("locked",):
         print("  [!] 暂时读不到相机的解锁状态（相机可能刚断开或还没开机）。")
         print("      请确认相机已开机并连好 USB；助手会继续重试，也可以按下面步骤重新做一遍。")
@@ -1586,7 +1616,7 @@ def run_installer_gui() -> bool:
     if not extraction_ok():
         print("  [X] 安装器文件不完整，请重新双击 一键开始.bat。")
         return False
-    _patch_installer_model_names()    # 按 DMC-GX85 / GX80 / GX7MK2 自动命名卡上升级文件
+    _patch_installer_model_names()    # 按 GX85 / DC-GX85 / GX80 / GX7MK2（含 DC- 前缀）自动命名卡上升级文件
     _patch_installer_nova_release()   # 安装器最后一步直接写本版 v5.39 卡内文件，而不是自带的老版本 1.1.1
     print("  安装器窗口马上弹出，请按窗口里的中文提示走完 5 个阶段：")
     print("  Connect → Back up → Update 1 → Update 2 → Finish")
@@ -1721,7 +1751,7 @@ def preflight() -> Optional[list]:
 def run_all() -> bool:
     """默认一条龙：文件检查 → 等卡 → 驱动 → 上游安装器 → 自动写 v5.39。"""
     _set_console_title("准备中")
-    title("GX85 / GX80 · NOVA v5.39 一键刷完")
+    title("GX85 / GX80 / GX7MK2 · NOVA v5.39 一键刷完")
     print("  全程离线，共 6 步：")
     print("    ① 检查文件  ② 准备 SD 卡  ③ 相机与驱动  ④ 解锁工程模式  ⑤ 刷机身  ⑥ 写卡")
     print("  解锁工程模式（区域解锁）是刷机前提，只做一次；机身由上游中文安装器刷写，")
@@ -2023,7 +2053,7 @@ def install_flow() -> Optional[bool]:
 
 
 def menu() -> None:
-    title("GX85 / GX80 · NOVA 中文安装助手（高级菜单）")
+    title("GX85 / GX80 / GX7MK2 · NOVA 中文安装助手（高级菜单）")
     while True:
         print("\n  请选择要做的事：")
         print("    1  开始完整安装 / 重装 / 卸载（默认一条龙，推荐）")
