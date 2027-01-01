@@ -1,9 +1,38 @@
-NOVA b527 v5.41 发布说明（2027-01-01）
+NOVA b527 v5.42 发布说明（2027-01-01）
 =======================================
 适用：LUMIX GX80 / GX85 / GX7 Mark II，v1.3 only。
-当前：v5.41；打包时 G: 58C1-0C1D、H: DD20-814C 均为 v5.41（17:42:57–17:42:58 直接覆盖，两卡独立回读 17:43:18 通过 55/55）；3F66-CBCA 最后确认也是 v5.41（17:36:59–17:37:00，独立回读 17:37:14 通过 48/48；打包时未挂载）。上一版发布包 v5.39（2027-01-01；193 文件）；v5.40、v5.41 未单独生成发布包。
-真机反馈：v5.38 曾由用户确认连续快速切换“不卡顿”；v5.40 写卡后用户反馈“快速切换滤镜时还是有严重迟钝，前几个版本都是瞬间变化的”；v5.41 据此取消快速连点合并、恢复每步立即应用。**v5.41 尚未真机验证**。
-说明：本文件以 v5.41 为重点（含 v5.40 变更）；v5.15–v5.39 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见 v5.14 发布包。
+当前：v5.42；打包时 `G:` 3F66-CBCA 已挂载并写为 v5.42（18:09:12–18:09:13，独立回读 18:09:19 通过 48/48；root 23；写前 23 根含相机 NOVA.CFG 1,482 B + NOVA.RUN）；58C1-0C1D 与 DD20-814C 也已在 18:05:04–18:05:05 写为 v5.42（独立回读 18:05:35 通过 57/57；root 23 / 24；打包时未挂载）。上一版发布包 v5.41（2027-01-01；198 文件）；v5.40、v5.41 未单独生成发布包，已包含在 v5.41 包中。
+真机反馈：v5.38 曾由用户确认连续快速切换“不卡顿”；v5.40 写卡后用户反馈“快速切换滤镜时还是有严重迟钝，前几个版本都是瞬间变化的”，v5.41 据此取消快速连点合并；v5.41 写卡后用户反馈“微调页面不能触屏上下滑动”，v5.42 据此修复。**v5.42 尚未真机验证**。
+说明：本文件以 v5.42 为重点；v5.15–v5.41 每版详细过程/证据见 研究报告/ 对应审计与写卡记录；v5.14 及更早完整发布说明见 v5.14 发布包。
+
+================================================================
+v5.42 — 微调页面支持触屏上下滑动（2027-01-01；已写卡）
+================================================================
+用户反馈：“微调页面不能触屏上下滑动，改进”。
+
+根因：
+  - 微调页现在实际有 10 行（Grain (photos)、Colour grain、Grain tone、HDF diffusion、Date stamp、Date colour、Date format、Halation 折叠、Tone tuner、Colour mixer），视口只显示 7 行（336 px；右上 1/10、右侧滚动条）；行总高 480 px，最大滚动 144 px。键盘 list_move() 与滚动条本来就能滚。
+  - src/menu.c 的 drag_mode() 仍保留 b496 的特例：`if (s == SC_PAGE && stk[sp].sect == SECT_FINETUNE) return M_NONE; /* b496: 7 rows fit exactly; no list scrolling */`。它在通用 in_list 分支之前把微调页的所有触屏拖动直接判为无操作；只有左缘返回手势（M_EDGE）仍生效。b496 的“7 行刚好放得下”前提在当前 10 行布局下已经过时（部分布局仍有 8 行）。
+
+修复（code main 17711e604b53fd488ac2abc17b61b98f822f6418；父 529f62d；2 文件：AGENTS.md、src/menu.c）：
+  - 删除该特例，让微调页走通用 M_SCROLL：纵向拖动跟手、限制 0..144 px、抬手按速度 fling/回弹、滚动中 sync_list_hits() 同步行命中。
+  - 行点击、横向 scrub、左缘返回、键盘路径、apply 路径均不变；更新 skip_in_finetune() 过时的“7 option rows”注释，并记录 AGENTS。
+  - 新增回归测试 work/nova-team/tools/run_anim_sim.py:test_finetune_touch_scroll；动效套件 22→23 项（其余 22 项与 v5.41 一致，截图基线沿用 v5.41）。
+
+探针（host 33 ms 帧；非相机计时；work/v542-probes/VERIFY.txt 36/36 PASS；run_v542_touch_scroll_probes.py）：
+  - 同一 fixture/脚本，v5.41 → v5.42：上拖 (240,380)→(240,100) 250 ms 后，选中行 0 的屏幕 y（hly）86→86（不滚）变为 86→-58（滚满 144 px）；列表区域像素差 0 → 35,879。
+  - 回拖到顶：结束 hly 86，pre→post 列表视图 0 px 差异（完全恢复）；慢拖 120 px（1200 ms）停在 hly -34（scroll=120），不被 fling 拉到底。
+  - 滚动后点 (240,302)（露出的 Halation 行）：v5.41 命中旧 row 4（Date stamp）；v5.42 命中 row 7（Halation，打开光晕面板，hly=278）。不拖动直接点 (240,302) 两版均 sel=4（普通点按未回退）。
+  - 全部运行 rc=0、stale=0。
+
+构建/测试（clean code 17711e6；-Werror -Wall、mkv13 627/0 unresolved、verify PASS）：
+  - NOVA13 580,480 B / SHA1 fb3f09d8959fbfec7e9d80877bd8156d64538228 / SHA256 f4954fb9a05ec68f89fb9d26947ef21754f3feeba2757571fe92520c5a5ccece
+  - SHA1SUMS.TXT 531 B / SHA1 30e8906938d69645d15639556ae360f592500262；SHA256SUMS.txt 771 B / SHA1 b2f5613862fc43b1dcf28a57585b3bee39a947cf（LF，10/10）。
+  - _end 0x900a3c；free 40,388 B（门槛 30,000）；gcap 13,568 B（门槛 8,192，余量 5,376）；far_free 960 B。相对 v5.41（580,512 / 0x900a7c / 40,324 / 13,504）：NOVA13 −32 B；free/gcap +64 B；_end −0x40。相对 v5.39：NOVA13 −320 B、free/gcap +320 B。NOVAZH2/NOVALUTS/IDX 未变。
+  - host 回归 22/22 ×2 deterministic（HEAD 17711e6、dirty False）；host 动效 23/23（含新增 test_finetune_touch_scroll）；触屏滚动对照 36/36 PASS；键盘 fuzz 120 seeds 0 stale。CN 字形探针未重跑（无 UI 字符/布局改动；gcap 13,568）。
+  - 写卡：3F66-CBCA 18:09:12–18:09:13（写前 v5.41，root 23 含相机 NOVA.CFG 1,482 B + NOVA.RUN；独立回读 18:09:19 48/48）；58C1-0C1D 与 DD20-814C 18:05:04–18:05:05 直接覆盖（写前 v5.41；两卡回读 18:05:35 57/57；仅 3 目标变化，CFG/RUN/LUT14 原样）。记录：v542-write-record-G-3F66CBCA.md、v542-two-card-write-record.md；审计：v542-finetune-touch-scroll.md。
+  - 取舍/边界：触屏滚动只从列表可见行区域内起手（与其它设置页一致）；右侧预览面板或列表下空白起手不滚；左缘 36 px 内横向拖动仍是返回；拖动 >10 px 才进入滚动。v5.41 的每次点击 apply、按住方向键松手一次提交规则保留。**未真机**；相机端触摸采样/拖动阈值/惯性手感未测。
+
 
 ================================================================
 v5.41 — 快速切换恢复每步立即应用（2027-01-01；已写卡）
@@ -243,14 +272,24 @@ v5.15–v5.24 — 删除 LUMIX、预览预热、UI 探索与全方角
 v5.14（更早的发布包；本包不重复其完整发布说明）
 ================================================================
   - v5.14（2026-12-31）：只从 NOVA 胶卷页移除 LUMIX 分类（v5.15 进一步彻底删除分类+12 个 look）；NOVA13 579,972 B / SHA1 4fb99637…；写卡 G: 58C1-0C1D 21:03:59–21:04:00（写前 v5.13）；当时发布包 132 文件。
-  - 从 v5.14 到 v5.39，卡内只有 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt 三个文件变化；NOVAZH2 272,386 B（b4b8bb7a…）、NOVALUTS 159,272 B（e307c3d5…）、NOVALUTS.IDX 1,448 B（e48a9b4b…）、LUT01–11、GX80LDR、SHUTTER 等 18 个文件逐字节未变。
+  - 从 v5.14 到 v5.42，卡内只有 NOVA13.BIN + SHA1SUMS.TXT + SHA256SUMS.txt 三个文件变化；NOVAZH2 272,386 B（b4b8bb7a…）、NOVALUTS 159,272 B（e307c3d5…）、NOVALUTS.IDX 1,448 B（e48a9b4b…）、LUT01–11、GX80LDR、SHUTTER 等 18 个文件逐字节未变。
   - v5.14 及更早（v5.13/v5.12/…/v4.61）的完整报告、写卡记录、预览与发布说明，可从 v5.14 发布包与 研究报告/ 历史文件查阅。
 
 
 
 
 
-发布前检查与已知遗留（v5.41；详见 研究报告/v541-per-tap-immediate.md、v540-instant-preview.md）
+发布前检查与已知遗留（v5.42；详见 研究报告/v542-finetune-touch-scroll.md）
+================================================================
+  - 构建（clean 17711e6）：-Werror -Wall 通过；mkv13 627/0 unresolved；verify_v13 PASS；NOVA13 580,480 B / SHA1 fb3f09d8… / SHA256 f4954fb9…；_end 0x900a3c、free 40,388、gcap 13,568、far_free 960；相对 v5.41 NOVA13 −32 B、free/gcap +64 B。
+  - 测试：host 回归 22/22（两次 deterministic，HEAD clean）；host 动效 23/23（新增 test_finetune_touch_scroll，其余 22 项与 v5.41 一致）；触屏滚动对照 36/36 PASS（v5.41↔v5.42，上拖/回拖/慢拖/滚动后命中，全部 stale=0）；键盘 fuzz 120 seeds 0 stale；CN 字形探针未重跑（无 UI 字符串/布局/输入改动）。
+  - 真机：仅 v5.38 获用户确认“连续快速切换不卡顿”；v5.40 写卡后反馈快速切换滤镜仍严重迟钝（v5.41 修复该调度）；v5.41 写卡后反馈微调页不能触屏上下滑动（v5.42 修复）。**v5.42 未真机**；主机测试不能替代相机测试。
+  - 已知取舍/限制：v5.42 触屏滚动只在列表可见行区域内起手；右侧预览/列表下空白起手不滚；左缘 36 px 横向拖动仍是返回；v5.41 每次离散点击都 apply，若 apply 慢于点击间隔可能排队后逐帧追上；按住方向键仍只在松手后更新；apply 路径未改（无胶片 Live LUT/胶片 On-Off 仍可能 full apply；per-film tone/mixer/colour 不同可致 full-base）；v5.39 迁移语义、NOVA_SCRATCH 6144 容量、custom LOOK gating 等仍在；旧 v5.38 审计 M1/L2 未改（M2/M3 随 burst 移除失效）。
+  - 写卡：3F66-CBCA 18:09:12–18:09:13 v5.41→v5.42（回读 18:09:19 48/48，root 23 含 CFG 1,482 B/RUN）；58C1-0C1D 与 DD20-814C 18:05:04–18:05:05 v5.41→v5.42（回读 18:05:35 57/57，root 23 / 24，CFG/RUN/LUT14 原样）；打包时 G: 3F66-CBCA 已挂载，58C1/DD20 未挂载。
+  - 发布包不含 NOVA.CFG/RUN/NEW/NOVA12/NOVACS；源码树旧文档/工具个人路径为历史债，以包根三份文档为准。
+
+
+v5.41 发布前检查与已知遗留（历史；详见 研究报告/v541-per-tap-immediate.md、v540-instant-preview.md）
 ================================================================
   - 构建（clean 529f62d）：-Werror -Wall 通过；mkv13 627/0 unresolved；verify_v13 PASS；NOVA13 580,512 B / SHA1 04ccfbd3… / SHA256 ac57422a…；_end 0x900a7c、free 40,324、gcap 13,504、far_free 960。
   - 测试：host 回归 22/22（两次 deterministic，HEAD clean）；host 动效 22/22；v5.41 快速连点对照探针 134/134 PASS；v5.40 探针 147/147 PASS；键盘 fuzz 120 seeds 0 stale；CN 字形探针未重跑（无 UI 字符串/布局/输入改动）。
@@ -271,7 +310,10 @@ v5.39 发布前检查与已知遗留（历史；详见 研究报告/v539-per-fil
   - 发布包不含 NOVA.CFG/RUN/NEW/NOVA12/NOVACS；用户设置需自行保留；打包时 G: 未挂载，写卡/回读记录见 研究报告/v539-write-record-G-58C10C1D.md。
   - 源码树旧文档/工具个人路径为历史债，以包根三份文档为准。
 
-报告与证据索引（113 篇）：
+报告与证据索引（116 篇）：
+  研究报告/v542-finetune-touch-scroll.md       v5.42 微调页触屏上下滑动（根因、修复、36 项对照与写卡）
+  研究报告/v542-write-record-G-3F66CBCA.md     v5.42 写卡（3F66-CBCA 18:09）与回读 48/48
+  研究报告/v542-two-card-write-record.md       v5.42 58C1/DD20 双卡直写（18:05）与回读 57/57
   研究报告/v541-per-tap-immediate.md           v5.41 移除 burst、每步立即应用、134 项对照
   研究报告/v541-write-record-G-3F66CBCA.md    v5.41 写卡（3F66-CBCA）与回读 48/48
   研究报告/v541-two-card-write-record.md      v5.41 58C1/DD20 双卡直写与回读 55/55
@@ -288,4 +330,4 @@ v5.39 发布前检查与已知遗留（历史；详见 研究报告/v539-per-fil
   研究报告/v534-audit-fixes.md、v534-write-record-G-58C10C1D.md
   研究报告/v533-preview-shelf-smooth.md 以及 v515–v532 各审计与写卡记录
   研究报告/v514-film-lumix-shelf.md 及 v514 包 60 篇历史报告（至 v4.61；v538-department-audit 已在新报告中）
-  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张（v5.40/v5.41 无界面变化，未新增）
+  预览/v538-home-zh.png、v538-film-shelf-zh.png、v538-film-preview-zh.png、v538-lut-page-zh.png、v538-lut-preview-zh.png 等 57 张（v5.40/v5.41/v5.42 无界面布局/外观变化，未新增）
