@@ -1,0 +1,67 @@
+NOVA b527 v5.57 安装与使用说明（2027-01-02）
+=============================================
+适用：LUMIX GX80 / GX85 / GX7 Mark II，相机固件 **v1.3**（只支持 v1.3）。
+当前包：v5.57（在 v5.55 基础上优化 Live LUT **Movie** 的肤色：提亮、压红、再回暖；真机确认“非常好”）。
+上一发布包：v5.55（2027-01-02；213 文件）。本包共 **218** 文件。
+
+一、本包核心结果（先看这里）
+  - **Live LUT → Movie（`LUT05.GX3`，界面“电影”）的肤色已优化**：旧 Movie 把暖色中等/偏深肤色压成深红（medium 190,135,110 → 233,120,78 R/G 1.94；tan → R/G 2.80；dark 110,72,55 → 95,28,15 R/G 3.38）。
+  - v5.56 先做“提亮中间调 + 减少红/黄”的肤色保护，用户实测反馈 **“有点偏暗，偏绿”**；v5.57 改为 **更多提亮 + 保留更多暖/红**（`L=125, KB=.24, KR=.43, EXP=1.9`），用户确认 **“非常好”**。
+  - 模拟数据（旧 v5.55 → v5.56 → v5.57，R/G）：light 1.29→1.09→**1.16**；medium 1.94→1.29→**1.44**；tan 2.80→1.57→**1.71**；dark 3.38→1.21→**1.31**；deep 3.49→1.11→**1.19**。同时提亮明显（medium 相对亮度 Y .313→.362→.399，light .582→.617→.626）。
+  - 非肤色仍保持 Movie 风格：植被/蓝天/青绿/橙红黄/品红/紫/中性灰等测试锚点相对旧表最大变化约 6/255；纯绿、青、灰阶基本不变。
+  - **只改 LUT05 与诊断版本号 557**（`src/preset_lut.h` seed index 4、`src/g9menu.c` 版本），不改 v5.55 的功能代码：视频 Auto ISO 6400 上限、视频 M 的 AUTO ISO、M 档曝光补偿全部保留。`NOVA.AED/AEG` 版本 555→**557**，AEG 仍 440 B。`NOVAZH2`、NOVALUTS、LUT01–04/06–11 未改。
+
+二、当前卡状态（打包时）
+  - **3F66-CBCA**（测试卡；发布打包时未挂载）：v5.57 于 2027-01-02 20:29:38–20:29:39 写入 4 个目标（NOVA13 + LUT05 + 两份清单），独立回读 **47/47 PASS**；用户确认“非常好”。`NOVA.CFG` 1,522 B **`fd041144…`**，`lut=79 / lutname=Movie`、`vq=2`、`ecm=1`、`g9_isohiv=16`；`NOVA.AED/AES/AET/AEG`、NOVA.RUN、DCIM 23 个文件（含 P1000407/P1000408.MP4）保留；写前 27 根备份 `work/v557-card-write-G-3F66CBCA/backup-before/`。写前为 v5.56（20:23:14–15，47/47；记录在 `v556-card-write-G-3F66CBCA/`）。
+  - **G: 58C1-0C1D**（LUMIX FAT32；旧卡）：20:35:31 写入，独立回读 **36/36 PASS**。写前 root 23 = 21 卡内 + NOVA.CFG 1,725 B `d96568fc…`（`lut=0`、`vq=1`、`ecm=1`、`g9_isolo=1`、`g9_isohi=22`）+ NOVA.RUN；旧 NOVA13 580,488 B `5f484202…`、旧 NOVAZH2 272,386 B `b4b8bb7a…`、旧 LUT05 `a0c00ca0…`。本次覆盖 **NOVA13.BIN + NOVAZH2.BIN + LUT05.GX3 + SHA1SUMS.TXT + SHA256SUMS.txt**；root 仍 23，CFG/RUN/目录/112 个非根文件（DCIM 42 个）保留。
+  - **H: DD20-814C**（LUMIX exFAT；v5.55 卡）：20:35:32 写入，独立回读 **37/37 PASS**。写前 root 27 = 21 卡内 + CFG/RUN/AED/AES/AEG + 用户 `LUT14.GX3`；写前 NOVA13 `c2afcd3b…`（v5.55）、NOVAZH2 `cee6935c…`。本次覆盖 **NOVA13.BIN + LUT05.GX3 + SHA1SUMS.TXT + SHA256SUMS.txt**；root 仍 27，`NOVA.CFG` 1,624 B `c7210dd9…`（`lut=76 / lutname=Film`、`vq=2`、`ecm=1`、`g9_isohiv=16`）、`LUT14.GX3` `696b9c8d…`、`NOVA.AED/AES/AEG`（写前 version 555）和 91 个非根文件（DCIM 7 个）保留。
+  - 三卡写卡记录/独立回读在 `work/v556-card-write-G-3F66CBCA/`、`work/v557-card-write-G-3F66CBCA/`、`work/v557-two-card-write/card-G-58C10C1D/`、`.../card-H-DD20814C/`；本包 `研究报告/` 收录 4 份写卡记录。G/H 只做写卡回读，未单独实拍；其 NOVA13/LUT05 与用户确认的 3F66 卡逐字节相同。
+
+三、安装（无需刷机工具）
+  1. 备份卡根现有 NOVA13.BIN、LUT05.GX3、NOVAZH2.BIN、SHA1SUMS.TXT、SHA256SUMS.txt（以及 NOVA.CFG、NOVA.RUN 等）；也可用本包外的工作区 backup-before。
+  2. 把本包 `卡内文件/` 的 **21 个文件**复制到 SD 卡根目录（与 DCIM 同级），同名覆盖。**不要**把 `NOVA.CFG`、`NOVA.RUN`、`NOVA.AED/AES/AET/AEG`、`LUT14.GX3` 等非发布文件覆盖或删除。
+  3. 弹出卡，插回相机开机（相机固件必须是 v1.3）。开机后 `NOVA.AED/AEG` 会更新到 version **557**（G 写前无这些诊断文件，开机会生成）。
+  4. 在 **Live LUT** 中选择 **Movie（中文“电影”）**：G 写前 `lut=0`、H 写前 `lut=76 / Film`，v5.57 **不会自动改 CFG**；要看到新肤色请在机内切到 Movie。3F66 卡已经选 Movie。
+  5. 若相机提示旧 CFG 迁移等，按平时流程保存即可；v5.57 不新增 CFG 键。
+
+按版本升级的最小文件集：
+  - **从 v5.55 升级**：覆盖 **NOVA13.BIN + LUT05.GX3 + SHA1SUMS.TXT + SHA256SUMS.txt** 四个文件（NOVAZH2 及其余 17 个卡内文件自 v5.55 起逐字节未变）。
+  - **从 v5.43–v5.54 升级**：上面四个 + **NOVAZH2.BIN**（v5.54 起的新字库），共五个。
+  - **从更旧卡（如 G）升级**：**NOVA13.BIN + NOVAZH2.BIN + LUT05.GX3 + SHA1SUMS.TXT + SHA256SUMS.txt** 五个；最稳妥是覆盖包内全部 21 个卡内文件。
+  - 从任何版本升级都请先备份；如果只用 v5.55 的 4 个文件而不更新 NOVAZH2（旧于 v5.54 的卡），可能字库/帮助不一致——旧卡请更新 NOVAZH2 或整包 21 文件。
+
+四、v5.57 改了什么
+  - `src/preset_lut.h`：6 个 seed（每个 2203 B）中的 **index 4**（`a:\LUT05.GX3`，Movie）替换为 v5.57 表；其余 5 个 seed（LUT01、02、03、04、06）逐字节不变，文件仍 850 行。以后相机若删除 LUT05，seed 会重新写出 v5.57 Movie。
+  - `src/g9menu.c`：`NOVA.AED` 的版本字与 `NOVA.AEG` header version 从 555 升到 **557**（AEG 仍 440 B，格式不变；v5.57 中间经过 v5.56 的 556）。
+  - 没有改 `src/g9_ae.c`、`src/expo.c`、`src/feat.c`、菜单/CFG/字库，也没有改 v5.55 的 AUTO/EC 逻辑。
+  - LUT 生成：在旧 v5.55 Movie 表输出上，对暖色、中等色度、非蓝/绿/品红的肤色掩码做 `Y+=L*(1-Y/255)^EXP*w`、`Cb/Cr` 向 128 收拢 `KB/KR`，再以 `tools/cube2gx3.py` 的 `fit_table()` 重拟 9³；参数 `L=125, KB=.24, KR=.43, EXP=1.9, EXTRA_W=1.5`；额外样本含 8 肤色、9 灰阶、非肤色锚点（含亮绿 110,163,69）。v5.56 参数为 `L=100, KB=.40, KR=.65, EXP=2.0`，因“有点偏暗，偏绿”被替换。两版均从旧 v5.55 表独立拟合。
+
+五、构建/测试（最终源码：代码 `6e2a0c9e29910940597599d11833aacdc39842c3`，HEAD 文档提交 `44c5a6c7a3e2785fc696854f097d46f30b6c04cd`）
+  - NOVA13.BIN **584,160 B** / SHA1 **7d77c16f78397652b997e879cc14347030dde5bf** / SHA256 **befb5a5d00417c6636f1e6acdc15bd0da8faaeb2dc5b45687703791742bfc7f0**。
+  - LUT05.GX3 **2,203 B** name `Movie` / SHA1 **846be5e422587db38604ad9296e67066f3d84abf** / SHA256 **98bd4c311f8bba56defc90ece7d923a71958cd5f98246507c34939c67e29847f**。
+  - `cn/build-map.sh` v1.3 release；mkv13 **640 address literals / 0 unresolved**；`_end 0x901afc`，free **36,100 B**（门槛 30,000），far_end `0x7ffc40`（far_free 960），gcap **8,832 B**（门槛 8,192）；`verify_v13.py --tree work/nova-card-hdf` **PASS**。
+  - host：g9_ae 单元 **28/28**（源未改）；动画/UI **25/25 PASS**（v5.55 基线静帧）；锐度/迁移 **PASS**；`git diff --check` 0 问题；未运行 emu。
+  - LUT：`verify_movie_lut.py` **21/21 PASS**——seed index 4 == 候选 == 卡上 LUT05；其余 5 seed == LUT01–04/06；NOVA13 内嵌完整新 LUT05、不含旧 v5.55/v5.56 LUT05；肤色阈值（medium R/G 1.44、tan 1.71、dark 1.31、light 1.16；亮度高于 v5.56）与非肤色容差。
+  - 写卡：3F66-CBCA 20:29:38–39（47/47，用户“非常好”；v5.56 20:23:14–15，47/47，反馈“有点偏暗，偏绿”）；G: 58C1-0C1D 20:35:31（36/36）；H: DD20-814C 20:35:32（37/37）。三卡清单 10/10×2、LF、无 TMP，CFG/RUN/诊断/媒体保持。
+  - 真机：用户对 v5.57 的回复 **“非常好”**（3F66 卡；测试时已选 Movie）。G/H 未单独实拍。
+
+六、回退
+  - 3F66-CBCA：回到 v5.56 用 `work/v556-card-write-G-3F66CBCA/backup-before/`（27 根）；回到 v5.55 用 `work/v555-final-card-write-G-3F66CBCA/backup-before/`（27 根）；回到 v5.57 写前（v5.56）也可用 `work/v557-card-write-G-3F66CBCA/backup-before/`。
+  - G: 58C1-0C1D：用 `work/v557-two-card-write/card-G-58C10C1D/backup-before/`（23 根）恢复旧卡（旧 NOVA13/NOVAZH2/LUT05/旧清单、旧 CFG/RUN）。
+  - H: DD20-814C：用 `work/v557-two-card-write/card-H-DD20814C/backup-before/`（27 根）恢复 v5.55 + 当前 CFG（Film）/LUT14/诊断。
+  - 仅回退 Movie LUT：把 `work/movie-lut-opt/LUT05.Movie-v555.GX3` 或各卡 backup-before 的 `LUT05.GX3` 写回卡，再用对应旧 NOVA13+清单（或直接整组恢复根文件）。
+  - 源码回退：`git revert 6e2a0c9e29910940597599d11833aacdc39842c3`（v5.57 代码；v5.56 提交 `212c7cf` 为历史试验，未发布）。上一发布包 v5.55 仍在 `work/NOVA-b527-v5.55-发布包-20270102.zip`。
+
+七、验证方法（建议做一次）
+  1. 进 **Live LUT → Movie（电影）**；确认 `NOVA.AEG` header version 为 **557**（开机后生成/更新），`NOVA13.BIN` 应为 584,160 B `7d77c16f…`，`LUT05.GX3` 为 2203 B `846be5e4…`。
+  2. 在真实人像/肤色场景预览与拍摄：新 v5.57 应比 v5.56 更亮、更有血色（少绿）；同时仍比旧 v5.55 更少黑红。若仍偏暗/偏绿或反成偏红/偏白，记下方向，按 `make_movie_skin_lut.py` 的 `L`/`EXP`（提亮）、`KB`/`KR`（暖/红）继续微调。
+  3. 切换其他 LUT 与胶片架 look：只 LUT05 变化；LUT01–04/06–11 与 film 不变。
+  4. 如需回退：用对应卡的 backup-before 根文件恢复（见六）。
+
+八、已知限制（重要）
+  - **肤色为主观观感**：上面的 R/G、亮度是合成 RGB 色块经 9³ 表插值的结果，不等于真实人像；最终依据是用户实测确认“非常好”。
+  - G/H 只是写卡回读，未单独实拍；NOVA13/LUT05 字节与 3F66 卡相同。H 仍是 Film 设置，G 是 `lut=0`；要测新肤请选 Movie。
+  - **视频 ISO 实际最大 6400**（相机视频端硬限制）；v5.54 菜单已移除 >6400 视频项；v5.55/v5.57 均未改。
+  - 非肤色锚点最大残差约 6/255，极端饱和色彩边界未全部穷举；如果发现某非肤色明显偏移，可在 `make_movie_skin_lut.py` 的 anchors 中加样本重拟合。
+  - 旧 CFG 的 `g9_isohiv>=17` 启动时归一为 16（6400）；G 的旧 CFG 没有 `g9_isohiv` 键，原样保留，启动按默认处理。
+  - 预览 57 张为 v5.43 包历史截图（未重拍），不含 v5.57 LUT 色块对比或 v5.55 视频 M AUTO 菜单截图；色块对比见工作区 `work/movie-lut-opt/movie_skin_before_after_v557.png`，审计见 `研究报告/v557-movie-skin.md`。
