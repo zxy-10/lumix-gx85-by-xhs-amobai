@@ -1,0 +1,77 @@
+NOVA b527 v5.55 发布说明（2027-01-02）
+========================================
+适用：LUMIX GX80 / GX85 / GX7 Mark II，v1.3 only。
+当前版本：v5.55；上一发布包：v5.54（2027-01-02；211 文件）。本包 213 文件。
+打包时当前卡：`G:` **3F66-CBCA**（LUMIX，FAT32）。v5.55 测试写卡 2027-01-02 19:27:29–19:27:30，最终刷新 19:34:57（相同字节重写，0 哈希变化）；root 27 = 21 卡内 + `NOVA.CFG` 1,523 B **`15d9106f3feded628a9bbaa814533f321e3aaa01`**（`vq=2`、`ecm=1`、`g9_isohiv=16`；用户测试时把 vq 1→2，保留）+ `NOVA.RUN` 6 B `6380393b…` + `NOVA.AED` 64 B + `NOVA.AES` 64 B + `NOVA.AET` 152 B + `NOVA.AEG` 440 B（version 555）。写前当前 27 根备份 `work/v555-final-card-write-G-3F66CBCA/backup-before/`；独立回读 **37/37 PASS**（19:35:18）；测试写卡 36/36 PASS（19:27:48）。用户测试录像 `P1000407.MP4`（19:29:12，1920×1080 59.94p，21.52 s，约 104 Mbps）留在`DCIM/100_PANA/`，未动。
+**真机结论（用户 2027-01-02）**：v5.55 测试后确认 **“功能正常”**（Creative Video M 的 Auto ISO 与曝光补偿均正常）。v5.54 的 6400 视频上限/条件式 AE 行为仍保留生效（卡上 `NOVA.AEG` 19:32:20 快照：version 555、hook_calls=1275、last_in_b6=0x500、min/max=0x4f4/0x500、`sb+0xb6=0x600`）。
+说明：v5.15–v5.54 的详细过程/证据见 `研究报告/` 原有审计与写卡记录（v5.54 包 126 篇原样保留）；v5.55 新增 2 篇（`v555-video-m-auto-iso.md`、`v555-write-record-G-3F66CBCA.md`）。v5.14 及更早发布说明见 v5.14 发布包。
+
+================================================================
+v5.55 — Creative Video M 档 Auto ISO + M 档曝光补偿恢复（2027-01-02；真机验证通过）
+================================================================
+
+用户请求：“能不能给视频m档加上自动iso，曝光补偿，现在只有手动ISO” → “继续” → 测试后确认“功能正常”。
+
+一、结果
+  - **视频 M 档相机 ISO 菜单出现 AUTO**：Creative Video M 原本只有手动 ISO；v5.55 解锁被固件隐藏的 AUTO 项。选 AUTO 后由相机自身 AE 自动计算 ISO；手动 200…6400 与 i.ISO 行为、照片 ISO 菜单不变。
+  - **M 档曝光补偿恢复启用**：修复 NOVA 的 EC-in-M 启用链（`cfg.ecm=1` 之前只存盘）。Auto ISO 下可用曝光补偿调整 ISO/画面亮度；静态 M 与视频 M 同路径。
+  - v5.55 保留 v5.54 的全部：视频 Auto ISO 上限 **6400**（原生 3200 解锁；相机视频硬上限；25600 设定下目标到 0x800 但录像仍 6400）、视频上限菜单 17 项（AUTO、200…6400）、照片上限 200–25600、旧 CFG `g9_isohiv>=17` 归一到 16、帮助文案、NOVAZH2 字库。v5.55 没有改 CFG 键、菜单或字库。
+  - **真机验证**：用户确认功能正常。`NOVA.AED/AEG` 版本号升到 **555**；卡上 AEG 19:32:20 快照显示 hook_calls=1275、last_in_b6=0x500、min/max incoming b6=0x4f4/0x500、当前 `sb+0xb6=0x600`，说明条件式视频上限钩子仍在工作。
+
+二、根因与最终机制
+  A. 视频 M 的 AUTO 被 ISO 列表可见性谓词隐藏
+  - 固件 ISO 选项列表基础地址 `0x1d20c74`，构建器 `0x207efc`；特殊 ISO 项 id 0 = **AUTO**，id 1 = i.ISO（列表值即 S_ISO 值；步进函数 `0x245718` 写回 `S_ISO`）。
+  - 可见性谓词 `0x361a8e`（v1.3 `0x361b6e`，由 `0x207efc` 通过 `0x2164ee` 调用）读 `D_MODE=0x1f5d410`；M 分支对 id 0 调用 `0x2b19f8`→`0x35fd4a`，返回 `CAP_REC[6] & 1`。该位在**全部 Creative Video 记录**（video P/A/S/M 字节 d9/f9/d9/e9）为 1，静态记录（d8/f8/d8/e8）为 0。
+  - 视频 P/A/S 走 generic path → 保留 AUTO；静态 M bit0=0 → 不跳走 → 保留 AUTO；**只有视频 M** 走 M 分支的 `bne 0x361aea` 把 id 0 隐藏。
+  - 修复：把 v1.2 `0x361afc` / v1.3 `0x361bdc` 的 `bne 0x361aea`（字节 `f5 d1`）改成 `00 bf`（NOP）。这样视频 M 的 id 0 落回与视频 P/A/S 相同的 generic path，AUTO 恢复。只影响 `D_MODE==0x12 && CAP_REC[6]&1` 的 id 0；id 1 的 `beq` 未改；手动项完全不动。由 `expo.c` 的 `ecm_poll()` 首次校验原字节后一次性安装（已打补丁/热重启则跳过）。
+  B. M 档曝光补偿是死代码
+  - `cfg.ecm` 默认 1，但 `feat_apply_ecm()` 已无调用者（全源码 grep 只有定义/声明）；`ecm_on` 静态初始 0，`ecm_poll()` 从不设置 `CAP_REC[6] bit4`，所以 M 档曝光补偿此前未生效。
+  - 修复 `feat.c`：150 ms 慢循环里在 `ecm_poll()` 前调用 `ecm_set(cfg.ecm, 0)`。`cfg.ecm=1` 时对 M 记录设置 `CAP_REC[6] bit4` 并调用相机 EC setter；`ecm=0` 时只回收 NOVA 自己置过的位。`0x360cba` 还要求 `CAP_REC[0x10]&1`（静态/视频 M 都为 1）与镜头判断；静态与视频 M 同记录结构。用户真机确认 EC 正常。
+  C. 诊断版本
+  - `g9menu.c` 把 `NOVA.AED` 启动诊断的版本字与 `NOVA.AEG` header version 从 554 改为 **555**；AEG 仍为 440 B / 每 ≤250 ms，格式与 v5.54 相同：24 B header（magic 0x47454135、version、tick、hook_calls、last_in_b6、min|max<<16）+ 224 B @0x1deb000 + 48 B @0x1deb1a0 + 144 B @0x1dd3b44。`NOVA.AET` 仍为 v5.51 遗留 152 B，不再更新。
+
+三、构建与测试
+  - 代码提交 **`414c65c3ed97dce458e4fe2963350539c4897dfc`**（v5.55；父 `fd5e5a02268bd164defbfbfd4525f329f7e1fee6` v5.54；3 文件 +21/−3）。文档提交 **`a92d6362201dea93a4f62838b07c58456754bc04`**（v5.55 验证记录；当前 HEAD；父 414c65c3ed97dce458e4fe2963350539c4897dfc；3 文件 +25）。最终源码从 HEAD 重建。
+  - `cn/build-map.sh`（FW=13, FLAVOUR=release）exit 0；mkv13 **640 address literals / 0 unresolved**；`V13_REWRITE.tsv` 确认 `src/expo.c 0x361afc → 0x361bdc`（addr:patch，high，hash-matched 0x361a8e+0x6e）；`verify_v13.py` **PASS**。
+  - NOVA13.BIN **584,160 B**；SHA1 **`c2afcd3bed3903777cfed3aae645357c6f4acbaa`**；SHA256 **`5c79923d0825f83fd3f93dbd8f4b96c25f6850de7198d6430cfbffef8795725c`**。
+  - NOVAZH2.BIN 273,674 B；SHA1 `cee6935cc1fed0fa7db5b0df053f744619ab025d`；SHA256 `d8411c3ac7ffaca71d81ea5431c05e99d1bc7fde8343f1c37b802764b554b327`（未改；610 chars / 6 fonts / 799 strings）。
+  - SHA1SUMS.TXT 531 B；SHA1 `6cf7c04516aad67fa8f3b50fe264a843c2d42240`；SHA256 `6339e23197ff55e9ae59b0e38042cbee22450e67e5f09e901189b9e511a4fd2b`。
+  - SHA256SUMS.txt 771 B；SHA1 `5a63f46ec537787cdf76d1a23d2735601b464807`；SHA256 `cf65cb92ca5d0112cdb91848b726e1cf63b6f2b9326b231351a10d3fe3bb0495`。
+  - `_end 0x901afc`；free **36,100 B**（门槛 30,000）；gcap **8,832 B**（门槛 8,192）；far_free 960 B；CN 预取池 15,360 B。相对 v5.54（584,056 / 0x901a7c / 36,228 / 8,960）：NOVA13 +104 B；free −128 B；gcap −128 B；`_end` +0x80。NOVAZH2/NOVALUTS/IDX 未变。
+  - host：g9_ae 单元源未改（v5.54 的 28/28）；动画/UI **25/25 PASS**；锐度/迁移 **PASS**；`git diff --check` 0 问题；未运行 emu。
+  - 写卡：G: 3F66-CBCA 测试写卡 19:27:29–19:27:30（3 目标：NOVA13 + 2 清单；NOVAZH2/CFG/RUN/诊断未动）；独立回读 19:27:48 36/36 PASS；最终刷新 19:34:57（相同字节重写，0 哈希变化）；独立回读 19:35:18 37/37 PASS。CFG 15d9106f 保留 vq=2/ecm=1/g9_isohiv=16；24 个非目标未变；无 TMP；清单 10/10×2。
+  - 真机：用户确认“功能正常”。AEG version 555；测试录像 P1000407.MP4 保留。未发现阻塞性问题。
+
+四、v5.54 摘要（上一版本；本包保留其行为）
+  - 视频 Auto ISO 上限从原生 3200 解锁到相机视频可用最高 6400；亮处仍按场景回落（v5.53 真机：P1000401.MP4=250，P1000402/403.MP4=6400；用户确认“亮处暗处都正常了”）。
+  - 25600 测试（g9_isohiv=22）：NOVA.AEG 目标到 0x800 并保持（sb+0xb6/d2/d6/out+0x64/0x78=0x800），但录像元数据仍 6400（P1000406.MP4；亮处 P1000405.MP4=3200）→ 相机视频端硬上限 6400（GX85/GX80 视频手动最高 6400；12800/25600 仅照片扩展 ISO）。v5.54 将视频上限菜单封顶 6400（17 项），旧 CFG >=17 归一到 16，帮助说明更新、NOVAZH2 重建。
+  - 详见 `研究报告/v554-video-auto-iso-final.md`、`v554-write-record-G-3F66CBCA.md` 及 v544–v548 阶段审计。
+
+五、已知限制（重要）
+  - **视频 ISO 实际最大 6400**：相机视频端硬限制；v5.54 起菜单不提供 8000–25600。v5.55 仅恢复视频 M 的 AUTO 项，不改变 6400 上限；不要继续尝试突破 6400。
+  - **v5.55 真机验证**：用户确认 Auto ISO 与曝光补偿正常；v5.54 的 6400 菜单封顶/字库等仍基于 v5.53 真机 + v5.54 host 回归。
+  - M 档曝光补偿依赖 `cfg.ecm=1`（本卡与默认均为 1）；若 CFG 为 `ecm=0` 则保持关闭。相机 ISO Limit Set 必须为 OFF，否则可能覆盖上限。
+  - 视频下限 `sl` 补丁仍为实验性共享补丁，可能影响其他自动模式；若视频上限高于照片上限，照片路径 Auto ISO 上限也可能被抬高（v5.47 起共享 T_ENTRY hi 行为，帮助已说明）。
+  - 旧 CFG `g9_isohiv` 17–22 启动时归一为 16（6400），界面不显示 >6400。
+  - 诊断文件 NOVA.AEG/AET/AED/AES 非固件必需，可保留可删除；NOVA.AET 为 v5.51 遗留不再更新。
+  - 既有边界：仅 v1.3；禁止 4K150/200；无 4K24 125M；码率 VBR 目标上限；开机强制 MP4 约 12 秒窗口；隐藏画质约 250 ms 窗口；CN 预取池 15,360 B。
+  - 预览 57 张为 v5.43 包历史截图原样，未重拍；不含 v5.55 视频 M AUTO 菜单或 v5.44+ Auto ISO 菜单行截图。
+  - 源码包只含 main tracked（235 项，HEAD a92d6362201dea93a4f62838b07c58456754bc04 / 代码 414c65c3ed97dce458e4fe2963350539c4897dfc），不含 out/、work/、decrypted_* 或相机 ROM；离开 GX80_ROOT 不能独立构建；旧文档/工具个人路径仅历史参考。
+
+================================================================
+报告与证据索引（128 篇 = v5.54 包 126 篇 + 本次新增 2 篇）
+================================================================
+新增 2 篇（均在 研究报告/）：
+  - v555-video-m-auto-iso.md：v5.55 根因、补丁地址、构建/测试、写卡、真机验证与边界
+  - v555-write-record-G-3F66CBCA.md：v5.55 最终写卡记录（测试写卡/最终刷新、CFG/媒体保留、36/36 + 37/37 回读）
+原有 126 篇：v5.54 发布包研究报告原样保留（v4.61–v5.54 各阶段审计与写卡记录：v544–v548 视频 ISO 阶段审计、v554-video-auto-iso-final.md、v554-write-record-G-3F66CBCA.md 等），未改动。
+工作区证据（不随包附原始大文件）：work/v555-build.log、v555-final-build.log、v555-verify.log、v555-final-verify.log、v555-anim-test.log、v555-sharpness.log、v555-host-regression/、v555-card-write-G-3F66CBCA/、v555-final-card-write-G-3F66CBCA/。
+
+================================================================
+校验方法
+================================================================
+  1. 卡内清单：按 校验/SHA1SUMS.TXT / SHA256SUMS.txt 复核 卡内文件/ 中 10 个条目（应 10/10）。
+  2. 发布包：按 校验/发布包-SHA256.txt（212 条，相对包根路径）复核 212/212；行数 +1 = 包内实际文件数 213。
+  3. 外层 zip：NOVA-b527-v5.55-发布包-20270102.zip（213 项，前缀 NOVA-b527-v5.55-发布包-20270102/）；同目录 .zip.sha256.txt 给出 zip 的 SHA256。
+  4. 源码 zip：NOVA-b527-v5.55-完整源码-20270102.zip，235 个 tracked 文件（HEAD a92d6362201dea93a4f62838b07c58456754bc04；代码 414c65c3ed97dce458e4fe2963350539c4897dfc），与 clean worktree 逐字节一致。
+  5. 解压后可用 work/film-repro/verify_release_v555.py 复核；本次构建脚本 work/film-repro/make_release_v555.py。
